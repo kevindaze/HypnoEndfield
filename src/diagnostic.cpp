@@ -34,6 +34,7 @@
 #include "imported_animation.h"
 #include "workflow_settings.h"
 #include "paired_animations.h"
+#include "hypnosis_engine.h"
 #include "pair_zip.h"
 #include "operator_roster.h"
 #ifndef NOMINMAX
@@ -1193,6 +1194,7 @@ void FollowReport(){
 #include "mouth_contact_runtime.inc"
 #include "runtime_retarget_runtime.inc"
 #include "ahegao_expression_runtime.inc"
+#include "hypnosis_runtime.inc"
 #include "native_facial_anim_runtime.inc"
 
 struct NoNumpadRuntimeContracts {
@@ -1427,6 +1429,7 @@ void __fastcall Detour(void* instance,float dt,void* method){
  PumpNoNumpadBuildingMode();
  PumpNativeFacialAnim(dt);
  PumpAhegao(dt);
+ PumpHypnosis(dt);
  UpdateInteractionVoice(pose.pins&&pose.mode==Mode::Custom&&!pose.scrubbing&&
   ((!pose.partnerStopped&&!pose.clipPaused)||(pose.controlledClip&&!pose.mainStopped&&!pose.mainPaused)), ahegao.weights.burstLeft>0.f, ahegao.cueBurstActive);
  PumpAttachmentMarker();
@@ -1435,7 +1438,7 @@ void __fastcall Detour(void* instance,float dt,void* method){
  PumpGroupPairs(dt);
  PumpEjaculationLiquid(dt);
  if(pairedUiPending&&host&&host->emit){pairedUiPending=false;auto update=Presets::Json{{"partner_status",panelStatus},{"group",{{"enabled",groupEnabled},{"count",groupCount}}},{"mouth_contact",AttachmentState()},{"expression",ExpressionJson()},{"ahegao",AhegaoJson()},{"paired",PairedState()},{"operator_roster",OperatorState()},{"workflow",Workflow::EntryJson(workflow.draft)},{"preset_bank",presetBank.Encode()}}.dump();host->emit(host->context,update.c_str());}
- static ULONGLONG lastTimeline=0;if(GetTickCount64()-lastTimeline>=150){lastTimeline=GetTickCount64();auto payload=Presets::Json{{"type","timeline"},{"mouth_contact",AttachmentState()},{"expression",ExpressionJson()},{"ahegao",AhegaoJson()},{"free_camera",FreeCameraJson()},{"vr",VrJson()},{"spawn_character",SpawnCharacterJson()},{"breast_physics",BreastJson()},{"timeline",TimelineJson()},{"controlled_timeline",TimelineJson(true)}}.dump();if(host&&host->emit)host->emit(host->context,payload.c_str());}
+ static ULONGLONG lastTimeline=0;if(GetTickCount64()-lastTimeline>=150){lastTimeline=GetTickCount64();auto payload=Presets::Json{{"type","timeline"},{"hypnosis",HypnoJson()},{"mouth_contact",AttachmentState()},{"expression",ExpressionJson()},{"ahegao",AhegaoJson()},{"free_camera",FreeCameraJson()},{"vr",VrJson()},{"spawn_character",SpawnCharacterJson()},{"breast_physics",BreastJson()},{"timeline",TimelineJson()},{"controlled_timeline",TimelineJson(true)}}.dump();if(host&&host->emit)host->emit(host->context,payload.c_str());}
  if(targetsPending.exchange(false))Targets();if(bonesPending){bonesPending=false;ScanBoneCatalog();}PumpFbxImport();
  if(movementPending.exchange(false))MovementReport();
  if(followPending.exchange(false))FollowReport();
@@ -2042,6 +2045,7 @@ BE_Result BE_CALL Message(const char* request,const char* body){
   auto text=Presets::Json{{"native_facial",NativeFacialJson()},{"expression",ExpressionJson()}}.dump();
   return host->reply(host->context,request,BE_Result_Ok,text.c_str());
  }
+  if(HandleHypnoCommand(command,payload,request))return BE_Result_Ok;
   if(command=="ahegao_get"||command=="ahegao_set"){if(command=="ahegao_set"){const bool on=payload.at("enabled").get<bool>();if(on){ahegao.settings.gazeMode=3;ahegao.settings.mouthMode=2;SyncExpressionIdleStatus();}else ResetExpressionSettings();}auto expr=ExpressionJson();auto text=Presets::Json{{"expression",expr},{"ahegao",expr}}.dump();return host->reply(host->context,request,BE_Result_Ok,text.c_str());}
   if(command=="vr_get"||command=="vr_set"||command=="vr_recenter"){
    if(command=="vr_recenter"){RecenterVrView();}
