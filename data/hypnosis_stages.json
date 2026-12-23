@@ -1,0 +1,216 @@
+[
+  {
+    "id": "awake",
+    "name_zh": "清醒",
+    "depth_min": 0.0,
+    "depth_max": 19.99,
+    "eai_expression": {
+      "gazeMode": 0,
+      "pupilShrink": false,
+      "gazeHold": false,
+      "mouthMode": 0,
+      "blushMode": 0,
+      "blushIndex": 0,
+      "climaxPreset": 0
+    },
+    "unlocked_phases": [
+      "Standby"
+    ],
+    "unlocked_positions": [],
+    "voice_keys": [
+      "re_reply_01",
+      "re_scoff_01",
+      "re_refuse_01"
+    ],
+    "visual_overlay": {
+      "vignette": 0.0,
+      "spiral_alpha": 0.0,
+      "pulse_hz": 0.0
+    }
+  },
+  {
+    "id": "wary",
+    "name_zh": "警戒／動搖",
+    "depth_min": 20.0,
+    "depth_max": 39.99,
+    "eai_expression": {
+      "gazeMode": 0,
+      "pupilShrink": false,
+      "gazeHold": false,
+      "mouthMode": 0,
+      "blushMode": 1,
+      "blushIndex": 1,
+      "climaxPreset": 1,
+      "presetStage": 1
+    },
+    "unlocked_phases": [
+      "Standby"
+    ],
+    "unlocked_positions": [],
+    "voice_keys": [
+      "re_puzzled_01",
+      "re_wary_01",
+      "re_startle_01"
+    ],
+    "visual_overlay": {
+      "vignette": 0.15,
+      "spiral_alpha": 0.12,
+      "pulse_hz": 0.5
+    }
+  },
+  {
+    "id": "induction",
+    "name_zh": "導入／恍惚",
+    "depth_min": 40.0,
+    "depth_max": 59.99,
+    "eai_expression": {
+      "gazeMode": 4,
+      "pupilShrink": true,
+      "gazeHold": true,
+      "mouthMode": 1,
+      "blushMode": 1,
+      "blushIndex": 3,
+      "climaxPreset": 3,
+      "presetStage": 1
+    },
+    "unlocked_phases": [
+      "Standby",
+      "Insert"
+    ],
+    "unlocked_positions": [
+      "fella",
+      "paizuri",
+      "sumata",
+      "maesumata",
+      "ushirosumata"
+    ],
+    "voice_keys": [
+      "re_trance_01",
+      "re_trance_02",
+      "hush_under_01"
+    ],
+    "visual_overlay": {
+      "vignette": 0.3,
+      "spiral_alpha": 0.25,
+      "pulse_hz": 0.8
+    }
+  },
+  {
+    "id": "shallow_trance",
+    "name_zh": "淺催眠",
+    "depth_min": 60.0,
+    "depth_max": 79.99,
+    "eai_expression": {
+      "gazeMode": 4,
+      "pupilShrink": true,
+      "gazeHold": true,
+      "mouthMode": 1,
+      "blushMode": 2,
+      "blushIndex": 3,
+      "climaxPreset": 3,
+      "presetStage": 2
+    },
+    "unlocked_phases": [
+      "Standby",
+      "Insert",
+      "Weak"
+    ],
+    "unlocked_positions": [
+      "seijoui",
+      "tukue_grip",
+      "kabe_grip",
+      "neback_grip"
+    ],
+    "voice_keys": [
+      "re_ok_01",
+      "re_ok_02",
+      "hush_under_02"
+    ],
+    "visual_overlay": {
+      "vignette": 0.42,
+      "spiral_alpha": 0.35,
+      "pulse_hz": 1.0
+    }
+  },
+  {
+    "id": "deep_trance",
+    "name_zh": "深催眠",
+    "depth_min": 80.0,
+    "depth_max": 94.99,
+    "eai_expression": {
+      "gazeMode": 1,
+      "pupilShrink": true,
+      "gazeHold": true,
+      "mouthMode": 2,
+      "blushMode": 2,
+      "blushIndex": 3,
+      "climaxPreset": 3,
+      "presetStage": 2
+    },
+    "unlocked_phases": [
+      "Standby",
+      "Insert",
+      "Weak",
+      "Strong"
+    ],
+    "unlocked_positions": [
+      "seijoui2",
+      "kijoui",
+      "taimen",
+      "neback2_grip",
+      "matsuba",
+      "haimensokui"
+    ],
+    "voice_keys": [
+      "re_lover_01",
+      "re_lover_02"
+    ],
+    "visual_overlay": {
+      "vignette": 0.55,
+      "spiral_alpha": 0.48,
+      "pulse_hz": 1.25
+    }
+  },
+  {
+    "id": "obedient",
+    "name_zh": "順從／完全支配",
+    "depth_min": 95.0,
+    "depth_max": 100.0,
+    "eai_expression": {
+      "gazeMode": 3,
+      "pupilShrink": true,
+      "gazeHold": false,
+      "mouthMode": 2,
+      "blushMode": 2,
+      "blushIndex": 3,
+      "climaxPreset": 3,
+      "presetStage": 3
+    },
+    "unlocked_phases": [
+      "Standby",
+      "Insert",
+      "Weak",
+      "Strong",
+      "Finish",
+      "After"
+    ],
+    "unlocked_positions": [
+      "guriguri",
+      "irruma",
+      "ekiben",
+      "tachimatsuba",
+      "tachikanae",
+      "ijibalance"
+    ],
+    "voice_keys": [
+      "re_chijo_01",
+      "re_chijo_02",
+      "expo_breath_01"
+    ],
+    "visual_overlay": {
+      "vignette": 0.65,
+      "spiral_alpha": 0.6,
+      "pulse_hz": 1.6
+    }
+  }
+]

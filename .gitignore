@@ -1,0 +1,8 @@
+*.obj
+*.pdb
+*.ilk
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

@@ -1,0 +1,607 @@
+[
+  {
+    "pid": 13366,
+    "name": "Apartment",
+    "size_bytes": 988
+  },
+  {
+    "pid": 13367,
+    "name": "ApartmentBake",
+    "size_bytes": 117732
+  },
+  {
+    "pid": 13339,
+    "name": "BunnyLounge",
+    "size_bytes": 548
+  },
+  {
+    "pid": 13368,
+    "name": "BunnyLoungeVip",
+    "size_bytes": 448
+  },
+  {
+    "pid": 13363,
+    "name": "Cafe",
+    "size_bytes": 3236
+  },
+  {
+    "pid": 13340,
+    "name": "Calf_Ichigo",
+    "size_bytes": 399492
+  },
+  {
+    "pid": 13355,
+    "name": "Calf_Milltina",
+    "size_bytes": 352508
+  },
+  {
+    "pid": 13356,
+    "name": "Casino",
+    "size_bytes": 1220
+  },
+  {
+    "pid": 13369,
+    "name": "EmmaPantiesAside",
+    "size_bytes": 213456
+  },
+  {
+    "pid": 13371,
+    "name": "FloorLamp",
+    "size_bytes": 928
+  },
+  {
+    "pid": 13322,
+    "name": "HeroineNames",
+    "size_bytes": 356
+  },
+  {
+    "pid": 13342,
+    "name": "HimBake",
+    "size_bytes": 3712
+  },
+  {
+    "pid": 13346,
+    "name": "Jansou",
+    "size_bytes": 26344
+  },
+  {
+    "pid": 13324,
+    "name": "Karaoke",
+    "size_bytes": 10216
+  },
+  {
+    "pid": 13360,
+    "name": "KaraokeSongs",
+    "size_bytes": 20592
+  },
+  {
+    "pid": 13381,
+    "name": "LineBreaking Following Characters",
+    "size_bytes": 316
+  },
+  {
+    "pid": 13372,
+    "name": "LineBreaking Leading Characters",
+    "size_bytes": 136
+  },
+  {
+    "pid": 13349,
+    "name": "LoveHotel",
+    "size_bytes": 5760
+  },
+  {
+    "pid": 13348,
+    "name": "MaidCafe",
+    "size_bytes": 18152
+  },
+  {
+    "pid": 13343,
+    "name": "Massage",
+    "size_bytes": 912
+  },
+  {
+    "pid": 13321,
+    "name": "MassageBake",
+    "size_bytes": 11652
+  },
+  {
+    "pid": 13354,
+    "name": "MassageVoices",
+    "size_bytes": 1588
+  },
+  {
+    "pid": 13351,
+    "name": "NetCafe",
+    "size_bytes": 6564
+  },
+  {
+    "pid": 13332,
+    "name": "NightPool",
+    "size_bytes": 14752
+  },
+  {
+    "pid": 13347,
+    "name": "NightPoolBake",
+    "size_bytes": 11996
+  },
+  {
+    "pid": 13323,
+    "name": "PerformanceTestRunInfo",
+    "size_bytes": 2936
+  },
+  {
+    "pid": 13317,
+    "name": "PerformanceTestRunSettings",
+    "size_bytes": 60
+  },
+  {
+    "pid": 13344,
+    "name": "Plaza",
+    "size_bytes": 400
+  },
+  {
+    "pid": 13338,
+    "name": "Pub",
+    "size_bytes": 5268
+  },
+  {
+    "pid": 13377,
+    "name": "TowelOpen_Ichigo",
+    "size_bytes": 172200
+  },
+  {
+    "pid": 13364,
+    "name": "TowelOpen_Kikyo",
+    "size_bytes": 182208
+  },
+  {
+    "pid": 13331,
+    "name": "TowelOpen_Kumaly",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13365,
+    "name": "TowelOpen_Mafuyu",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13352,
+    "name": "TowelOpen_Manuka",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13361,
+    "name": "TowelOpen_Maya",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13334,
+    "name": "TowelOpen_Milfy",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13327,
+    "name": "TowelOpen_Milltina",
+    "size_bytes": 182356
+  },
+  {
+    "pid": 13330,
+    "name": "TowelOpen_Moe",
+    "size_bytes": 171624
+  },
+  {
+    "pid": 13374,
+    "name": "TowelOpen_Rindo",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13373,
+    "name": "TowelOpen_Shinano",
+    "size_bytes": 182212
+  },
+  {
+    "pid": 13341,
+    "name": "TowelOpen_Yumeka",
+    "size_bytes": 171480
+  },
+  {
+    "pid": 13380,
+    "name": "TowelSlide_Ichigo",
+    "size_bytes": 114836
+  },
+  {
+    "pid": 13370,
+    "name": "TowelSlide_Kikyo",
+    "size_bytes": 121504
+  },
+  {
+    "pid": 13353,
+    "name": "TowelSlide_Kumaly",
+    "size_bytes": 114356
+  },
+  {
+    "pid": 13358,
+    "name": "TowelSlide_Mafuyu",
+    "size_bytes": 114356
+  },
+  {
+    "pid": 13350,
+    "name": "TowelSlide_Manuka",
+    "size_bytes": 114356
+  },
+  {
+    "pid": 13319,
+    "name": "TowelSlide_Maya",
+    "size_bytes": 114352
+  },
+  {
+    "pid": 13337,
+    "name": "TowelSlide_Milfy",
+    "size_bytes": 114352
+  },
+  {
+    "pid": 13379,
+    "name": "TowelSlide_Milltina",
+    "size_bytes": 121604
+  },
+  {
+    "pid": 13378,
+    "name": "TowelSlide_Moe",
+    "size_bytes": 114448
+  },
+  {
+    "pid": 13357,
+    "name": "TowelSlide_Rindo",
+    "size_bytes": 114352
+  },
+  {
+    "pid": 13376,
+    "name": "TowelSlide_Shinano",
+    "size_bytes": 121508
+  },
+  {
+    "pid": 13326,
+    "name": "TowelSlide_Yumeka",
+    "size_bytes": 114356
+  },
+  {
+    "pid": 13325,
+    "name": "Train",
+    "size_bytes": 10980
+  },
+  {
+    "pid": 13335,
+    "name": "VoiceLines",
+    "size_bytes": 3512
+  },
+  {
+    "pid": 13345,
+    "name": "VoiceLines",
+    "size_bytes": 3548
+  },
+  {
+    "pid": 13359,
+    "name": "VoiceLines",
+    "size_bytes": 3200
+  },
+  {
+    "pid": 13375,
+    "name": "VoiceLines",
+    "size_bytes": 3352
+  },
+  {
+    "pid": 13329,
+    "name": "WallLamp",
+    "size_bytes": 1308
+  },
+  {
+    "pid": 13328,
+    "name": "Windows",
+    "size_bytes": 27180
+  },
+  {
+    "pid": 13431,
+    "name": "credits",
+    "size_bytes": 37008
+  },
+  {
+    "pid": 13406,
+    "name": "day_bonus",
+    "size_bytes": 1468
+  },
+  {
+    "pid": 13430,
+    "name": "heroines",
+    "size_bytes": 4264
+  },
+  {
+    "pid": 13362,
+    "name": "ichigo3_kicked",
+    "size_bytes": 404952
+  },
+  {
+    "pid": 13336,
+    "name": "licenses",
+    "size_bytes": 19256
+  },
+  {
+    "pid": 13388,
+    "name": "lines",
+    "size_bytes": 394176
+  },
+  {
+    "pid": 13389,
+    "name": "lines",
+    "size_bytes": 405424
+  },
+  {
+    "pid": 13409,
+    "name": "lines",
+    "size_bytes": 394276
+  },
+  {
+    "pid": 13437,
+    "name": "lines",
+    "size_bytes": 394596
+  },
+  {
+    "pid": 13318,
+    "name": "muchi_tee_Blouse",
+    "size_bytes": 1498672
+  },
+  {
+    "pid": 13333,
+    "name": "muchi_tee_Skirt",
+    "size_bytes": 568420
+  },
+  {
+    "pid": 13320,
+    "name": "names",
+    "size_bytes": 684
+  },
+  {
+    "pid": 13411,
+    "name": "shop_hours",
+    "size_bytes": 744
+  },
+  {
+    "pid": 13385,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13387,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13391,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13392,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13394,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13395,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13396,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13399,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13402,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13403,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13404,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13408,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13413,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13414,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13415,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13416,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13417,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13421,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13422,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13423,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13424,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13425,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13428,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13434,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13435,
+    "name": "sources",
+    "size_bytes": 16
+  },
+  {
+    "pid": 13384,
+    "name": "story",
+    "size_bytes": 35360
+  },
+  {
+    "pid": 13400,
+    "name": "story",
+    "size_bytes": 35360
+  },
+  {
+    "pid": 13410,
+    "name": "story",
+    "size_bytes": 35340
+  },
+  {
+    "pid": 13427,
+    "name": "story",
+    "size_bytes": 35552
+  },
+  {
+    "pid": 13383,
+    "name": "text_cool",
+    "size_bytes": 83192
+  },
+  {
+    "pid": 13412,
+    "name": "text_downer",
+    "size_bytes": 79068
+  },
+  {
+    "pid": 13382,
+    "name": "text_emma",
+    "size_bytes": 69232
+  },
+  {
+    "pid": 13398,
+    "name": "text_mesugaki",
+    "size_bytes": 79792
+  },
+  {
+    "pid": 13426,
+    "name": "text_namaiki",
+    "size_bytes": 77608
+  },
+  {
+    "pid": 13401,
+    "name": "text_officer",
+    "size_bytes": 61632
+  },
+  {
+    "pid": 13420,
+    "name": "text_story",
+    "size_bytes": 51776
+  },
+  {
+    "pid": 13436,
+    "name": "text_street",
+    "size_bytes": 93332
+  },
+  {
+    "pid": 13433,
+    "name": "text_street_cool",
+    "size_bytes": 40876
+  },
+  {
+    "pid": 13405,
+    "name": "text_street_downer",
+    "size_bytes": 33684
+  },
+  {
+    "pid": 13386,
+    "name": "text_street_mesugaki",
+    "size_bytes": 36672
+  },
+  {
+    "pid": 13419,
+    "name": "text_street_namaiki",
+    "size_bytes": 35036
+  },
+  {
+    "pid": 13418,
+    "name": "text_street_officer",
+    "size_bytes": 13896
+  },
+  {
+    "pid": 13407,
+    "name": "town",
+    "size_bytes": 2648
+  },
+  {
+    "pid": 13390,
+    "name": "ui",
+    "size_bytes": 152728
+  },
+  {
+    "pid": 13393,
+    "name": "ui",
+    "size_bytes": 167844
+  },
+  {
+    "pid": 13397,
+    "name": "ui",
+    "size_bytes": 155540
+  },
+  {
+    "pid": 13432,
+    "name": "ui",
+    "size_bytes": 152804
+  },
+  {
+    "pid": 13429,
+    "name": "unlocks",
+    "size_bytes": 3832
+  }
+]

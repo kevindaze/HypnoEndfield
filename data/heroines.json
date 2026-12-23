@@ -1,0 +1,498 @@
+[
+  {
+    "name_jp": "まゆ",
+    "id": "emma",
+    "archetype": "ダウナーギャル",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": "かわいい系"
+  },
+  {
+    "name_jp": "ここあ",
+    "id": "ichigo",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あんた",
+    "weak_point": "太もも",
+    "voice_type": "小悪魔系"
+  },
+  {
+    "name_jp": "千紘",
+    "id": "moe",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ねむ",
+    "id": "yumeka",
+    "archetype": "ダウナーギャル",
+    "call_name": "おじさん",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "みこと",
+    "id": "rindo",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "みつ",
+    "id": "manuka",
+    "archetype": "なまいき",
+    "call_name": "おじ",
+    "weak_point": "耳",
+    "voice_type": "なまいき"
+  },
+  {
+    "name_jp": "りお",
+    "id": "kikyo",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あなた",
+    "weak_point": "太もも",
+    "voice_type": "小悪魔系"
+  },
+  {
+    "name_jp": "しの",
+    "id": "maya",
+    "archetype": "なまいき",
+    "call_name": "ご主人様",
+    "weak_point": "お尻",
+    "voice_type": "かわいい系"
+  },
+  {
+    "name_jp": "婦警",
+    "id": "officer",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": "事務的クール"
+  },
+  {
+    "name_jp": "婦警B",
+    "id": "officer2",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "ひなた",
+    "id": "galge",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "胸",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "さき",
+    "id": "berry",
+    "archetype": "ダウナーギャル",
+    "call_name": "あんた",
+    "weak_point": "太もも",
+    "voice_type": "かわいい系"
+  },
+  {
+    "name_jp": "なぎさ",
+    "id": "shinano",
+    "archetype": "ダウナーギャル",
+    "call_name": "あなた",
+    "weak_point": "耳",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "めろ",
+    "id": "mero",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "耳",
+    "voice_type": "陰キャ女子"
+  },
+  {
+    "name_jp": "ゆあ",
+    "id": "milfy",
+    "archetype": "なまいき",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": "なまいき"
+  },
+  {
+    "name_jp": "いろは",
+    "id": "mafuyu",
+    "archetype": "なまいき",
+    "call_name": "きみ",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "あかね",
+    "id": "clerk_pub",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "お尻",
+    "voice_type": "お嬢様"
+  },
+  {
+    "name_jp": "ゆら",
+    "id": "clerk_maid_a",
+    "archetype": "なまいき",
+    "call_name": "ご主人様",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "くるみ",
+    "id": "clerk_maid_b",
+    "archetype": "事務的クール",
+    "call_name": "ご主人様",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "れい",
+    "id": "clerk_cafe",
+    "archetype": "事務的クール",
+    "call_name": "お客さん",
+    "weak_point": "太もも",
+    "voice_type": "クール系"
+  },
+  {
+    "name_jp": "くれは",
+    "id": "clerk_dealer_bj",
+    "archetype": "事務的クール",
+    "call_name": "お客様",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ましろ",
+    "id": "clerk_dealer_rl",
+    "archetype": "なまいき",
+    "call_name": "お客様",
+    "weak_point": "胸",
+    "voice_type": "陰キャ女子"
+  },
+  {
+    "name_jp": "あんず",
+    "id": "clerk_jansou",
+    "archetype": "ダウナーギャル",
+    "call_name": "お客さん",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "かおる",
+    "id": "clerk_massage",
+    "archetype": "事務的クール",
+    "call_name": "お客様",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "さよ",
+    "id": "mayonaka",
+    "archetype": "なまいき",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": "陰キャ女子"
+  },
+  {
+    "name_jp": "なぎさ",
+    "id": "clerk_lounge_nagisa",
+    "archetype": "ダウナーギャル",
+    "call_name": "あなた",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "みつ",
+    "id": "clerk_lounge_mitsu",
+    "archetype": "なまいき",
+    "call_name": "おじ",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ゆあ",
+    "id": "clerk_lounge_yua",
+    "archetype": "なまいき",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "りお",
+    "id": "clerk_lounge_rio",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あなた",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ひなた",
+    "id": "clerk_lounge_hinata",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ねむ",
+    "id": "clerk_lounge_nemu",
+    "archetype": "ダウナーギャル",
+    "call_name": "おじさん",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "のあ",
+    "id": "clerk_lounge_noa",
+    "archetype": "なまいき",
+    "call_name": "おにーさん",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "まゆ",
+    "id": "clerk_lounge_mayu",
+    "archetype": "ダウナーギャル",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": "かわいい系"
+  },
+  {
+    "name_jp": "千紘",
+    "id": "clerk_lounge_chihiro",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ここあ",
+    "id": "clerk_lounge_kokoa",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あんた",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "みこと",
+    "id": "clerk_lounge_mikoto",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "しの",
+    "id": "clerk_lounge_shino",
+    "archetype": "なまいき",
+    "call_name": "ご主人様",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "さき",
+    "id": "clerk_lounge_saki",
+    "archetype": "ダウナーギャル",
+    "call_name": "あんた",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "めろ",
+    "id": "clerk_lounge_mero",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "いろは",
+    "id": "clerk_lounge_fuyu",
+    "archetype": "なまいき",
+    "call_name": "きみ",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "さよ",
+    "id": "clerk_lounge_sayo",
+    "archetype": "なまいき",
+    "call_name": "あなた",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "こがね",
+    "id": "clerk_lounge_kogane",
+    "archetype": "ダウナーギャル",
+    "call_name": "お兄さん",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "るい",
+    "id": "clerk_lounge_rui",
+    "archetype": "あざとい性悪女子",
+    "call_name": "キミ",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "みお",
+    "id": "clerk_lounge_mio",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "すみれ",
+    "id": "clerk_lounge_kumari",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あなた",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "りん",
+    "id": "clerk_lounge_rin",
+    "archetype": "ダウナーギャル",
+    "call_name": "お客さん",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "婦警",
+    "id": "clerk_lounge_officer",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "れい",
+    "id": "clerk_lounge_rei",
+    "archetype": "事務的クール",
+    "call_name": "お客さん",
+    "weak_point": "太もも",
+    "voice_type": "クール系"
+  },
+  {
+    "name_jp": "くれは",
+    "id": "clerk_lounge_kureha",
+    "archetype": "事務的クール",
+    "call_name": "お客様",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "あかね",
+    "id": "clerk_lounge_akane",
+    "archetype": "あざとい性悪女子",
+    "call_name": "おにーさん",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "あんず",
+    "id": "clerk_lounge_anzu",
+    "archetype": "ダウナーギャル",
+    "call_name": "お客さん",
+    "weak_point": "太もも",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ゆら",
+    "id": "clerk_lounge_yura",
+    "archetype": "なまいき",
+    "call_name": "ご主人様",
+    "weak_point": "耳",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "くるみ",
+    "id": "clerk_lounge_kurumi",
+    "archetype": "事務的クール",
+    "call_name": "ご主人様",
+    "weak_point": "うなじ",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "ましろ",
+    "id": "clerk_lounge_mashiro",
+    "archetype": "なまいき",
+    "call_name": "お客様",
+    "weak_point": "胸",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "かおる",
+    "id": "clerk_lounge_kaoru",
+    "archetype": "事務的クール",
+    "call_name": "お客様",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "こがね",
+    "id": "kogane",
+    "archetype": "ダウナーギャル",
+    "call_name": "お兄さん",
+    "weak_point": "太もも",
+    "voice_type": "クール系"
+  },
+  {
+    "name_jp": "るい",
+    "id": "rui",
+    "archetype": "あざとい性悪女子",
+    "call_name": "キミ",
+    "weak_point": "うなじ",
+    "voice_type": "小悪魔系"
+  },
+  {
+    "name_jp": "みお",
+    "id": "mio",
+    "archetype": "事務的クール",
+    "call_name": "あなた",
+    "weak_point": "お尻",
+    "voice_type": ""
+  },
+  {
+    "name_jp": "すみれ",
+    "id": "kumaly",
+    "archetype": "あざとい性悪女子",
+    "call_name": "あなた",
+    "weak_point": "耳",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "のあ",
+    "id": "noa",
+    "archetype": "なまいき",
+    "call_name": "おにーさん",
+    "weak_point": "太もも",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "りん",
+    "id": "rin",
+    "archetype": "ダウナーギャル",
+    "call_name": "お客さん",
+    "weak_point": "うなじ",
+    "voice_type": "ダウナーギャル"
+  },
+  {
+    "name_jp": "NPC1",
+    "id": "npc1",
+    "archetype": "ダウナーギャル",
+    "call_name": "あなた",
+    "weak_point": "うなじ",
+    "voice_type": "ボイス無し"
+  }
+]

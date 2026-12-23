@@ -1,0 +1,6418 @@
+[
+  {
+    "pid": 13606,
+    "name": "ClerkStanding",
+    "kind": "humanoid",
+    "duration": 6.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 146,
+    "bindings": 146,
+    "type_ids": {
+      "95": 146
+    },
+    "size_bytes": 574748
+  },
+  {
+    "pid": 13612,
+    "name": "ClosePose_1",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13613,
+    "name": "ClosePose_2",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13614,
+    "name": "ClosePose_3",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13574,
+    "name": "F_icha_C1-1",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 15352
+  },
+  {
+    "pid": 13575,
+    "name": "F_icha_C1-2",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 22604
+  },
+  {
+    "pid": 13576,
+    "name": "F_icha_C1-3",
+    "kind": "humanoid",
+    "duration": 3.3333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 18980
+  },
+  {
+    "pid": 13615,
+    "name": "FlashPose_A",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13616,
+    "name": "FlashPose_B",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13617,
+    "name": "FlashPose_C",
+    "kind": "humanoid",
+    "duration": 0.0167,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6328
+  },
+  {
+    "pid": 13719,
+    "name": "Gesture_bow",
+    "kind": "humanoid",
+    "duration": 5.5,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 146,
+    "bindings": 146,
+    "type_ids": {
+      "95": 146
+    },
+    "size_bytes": 476464
+  },
+  {
+    "pid": 13720,
+    "name": "Gesture_hot",
+    "kind": "humanoid",
+    "duration": 10.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 924656
+  },
+  {
+    "pid": 13721,
+    "name": "Gesture_laugh",
+    "kind": "humanoid",
+    "duration": 2.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 244260
+  },
+  {
+    "pid": 13722,
+    "name": "Gesture_ride",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 138,
+    "bindings": 138,
+    "type_ids": {
+      "95": 138
+    },
+    "size_bytes": 409736
+  },
+  {
+    "pid": 13723,
+    "name": "Gesture_scold",
+    "kind": "humanoid",
+    "duration": 6.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 582900
+  },
+  {
+    "pid": 13724,
+    "name": "Gesture_shush",
+    "kind": "humanoid",
+    "duration": 7.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 146,
+    "bindings": 146,
+    "type_ids": {
+      "95": 146
+    },
+    "size_bytes": 630908
+  },
+  {
+    "pid": 13725,
+    "name": "Gesture_sleepy",
+    "kind": "humanoid",
+    "duration": 8.5,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 749892
+  },
+  {
+    "pid": 13726,
+    "name": "Gesture_sneeze",
+    "kind": "humanoid",
+    "duration": 3.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 324648
+  },
+  {
+    "pid": 13727,
+    "name": "Gesture_stretch",
+    "kind": "humanoid",
+    "duration": 6.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 158,
+    "bindings": 158,
+    "type_ids": {
+      "95": 158
+    },
+    "size_bytes": 593180
+  },
+  {
+    "pid": 13728,
+    "name": "Gesture_surprised",
+    "kind": "humanoid",
+    "duration": 4.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 380868
+  },
+  {
+    "pid": 13729,
+    "name": "Gesture_surprised2",
+    "kind": "humanoid",
+    "duration": 4.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 380868
+  },
+  {
+    "pid": 13730,
+    "name": "Gesture_talk-explain",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 183196
+  },
+  {
+    "pid": 13731,
+    "name": "Gesture_talk-explain_End",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 242824
+  },
+  {
+    "pid": 13732,
+    "name": "Gesture_talk-explain_Loop",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 145,
+    "bindings": 145,
+    "type_ids": {
+      "95": 145
+    },
+    "size_bytes": 431844
+  },
+  {
+    "pid": 13733,
+    "name": "Gesture_talk-normal",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 182908
+  },
+  {
+    "pid": 13734,
+    "name": "Gesture_talk-normal_End",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 239472
+  },
+  {
+    "pid": 13735,
+    "name": "Gesture_talk-normal_Loop",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 146,
+    "bindings": 146,
+    "type_ids": {
+      "95": 146
+    },
+    "size_bytes": 434356
+  },
+  {
+    "pid": 13736,
+    "name": "Gesture_talk-shy",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 187020
+  },
+  {
+    "pid": 13737,
+    "name": "Gesture_talk-shy_End",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 244696
+  },
+  {
+    "pid": 13738,
+    "name": "Gesture_talk-shy_Loop",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 437432
+  },
+  {
+    "pid": 13739,
+    "name": "Gesture_thumbsup",
+    "kind": "humanoid",
+    "duration": 6.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 143,
+    "bindings": 143,
+    "type_ids": {
+      "95": 143
+    },
+    "size_bytes": 535040
+  },
+  {
+    "pid": 13740,
+    "name": "Gesture_title",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 529616
+  },
+  {
+    "pid": 13741,
+    "name": "Gesture_waiting",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 529616
+  },
+  {
+    "pid": 13742,
+    "name": "Gesture_wave",
+    "kind": "humanoid",
+    "duration": 6.2,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 552000
+  },
+  {
+    "pid": 13743,
+    "name": "HentaiLoop_guriguri_Finish",
+    "kind": "humanoid",
+    "duration": 4.0437,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 290720
+  },
+  {
+    "pid": 13744,
+    "name": "HentaiLoop_guriguri_Strong",
+    "kind": "humanoid",
+    "duration": 4.34,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 311312
+  },
+  {
+    "pid": 13745,
+    "name": "HentaiLoop_guriguri_Weak",
+    "kind": "humanoid",
+    "duration": 7.0,
+    "sample_rate": 25.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 79100
+  },
+  {
+    "pid": 13746,
+    "name": "HentaiLoop_haimensokui_OwnFinish",
+    "kind": "humanoid",
+    "duration": 8.25,
+    "sample_rate": 16.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 103124
+  },
+  {
+    "pid": 13747,
+    "name": "HentaiLoop_haimensokui_Strong",
+    "kind": "humanoid",
+    "duration": 4.9212,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 266324
+  },
+  {
+    "pid": 13748,
+    "name": "HentaiLoop_haimensokui_Weak",
+    "kind": "humanoid",
+    "duration": 7.9375,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 423568
+  },
+  {
+    "pid": 13749,
+    "name": "HentaiLoop_ijibalance_OwnFinish",
+    "kind": "humanoid",
+    "duration": 11.12,
+    "sample_rate": 25.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 111748
+  },
+  {
+    "pid": 13750,
+    "name": "HentaiLoop_ijibalance_Strong",
+    "kind": "humanoid",
+    "duration": 4.5384,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 238984
+  },
+  {
+    "pid": 13751,
+    "name": "HentaiLoop_ijibalance_Weak",
+    "kind": "humanoid",
+    "duration": 7.32,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 377428
+  },
+  {
+    "pid": 13752,
+    "name": "HentaiLoop_matsuba_OwnFinish",
+    "kind": "humanoid",
+    "duration": 7.6,
+    "sample_rate": 25.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 73276
+  },
+  {
+    "pid": 13753,
+    "name": "HentaiLoop_matsuba_Strong",
+    "kind": "humanoid",
+    "duration": 3.348,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 180992
+  },
+  {
+    "pid": 13754,
+    "name": "HentaiLoop_matsuba_Weak",
+    "kind": "humanoid",
+    "duration": 5.4,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 283956
+  },
+  {
+    "pid": 13755,
+    "name": "HentaiLoop_neback2_OwnFinish",
+    "kind": "humanoid",
+    "duration": 11.8333,
+    "sample_rate": 12.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 94936
+  },
+  {
+    "pid": 13756,
+    "name": "HentaiLoop_neback2_Strong",
+    "kind": "humanoid",
+    "duration": 4.9083,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 257332
+  },
+  {
+    "pid": 13757,
+    "name": "HentaiLoop_neback2_Weak",
+    "kind": "humanoid",
+    "duration": 7.9167,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 407448
+  },
+  {
+    "pid": 13758,
+    "name": "HentaiLoop_seijoui2_OwnFinish",
+    "kind": "humanoid",
+    "duration": 8.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 76464
+  },
+  {
+    "pid": 13759,
+    "name": "HentaiLoop_seijoui2_Strong",
+    "kind": "humanoid",
+    "duration": 4.4433,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 296448
+  },
+  {
+    "pid": 13760,
+    "name": "HentaiLoop_seijoui2_Weak",
+    "kind": "humanoid",
+    "duration": 7.1667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 470940
+  },
+  {
+    "pid": 13761,
+    "name": "HentaiLoop_tachikanae_OwnFinish",
+    "kind": "humanoid",
+    "duration": 7.68,
+    "sample_rate": 25.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 102824
+  },
+  {
+    "pid": 13762,
+    "name": "HentaiLoop_tachikanae_Strong",
+    "kind": "humanoid",
+    "duration": 3.9432,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 211376
+  },
+  {
+    "pid": 13763,
+    "name": "HentaiLoop_tachikanae_Weak",
+    "kind": "humanoid",
+    "duration": 6.36,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 332912
+  },
+  {
+    "pid": 13764,
+    "name": "HentaiLoop_tachimatsuba_OwnFinish",
+    "kind": "humanoid",
+    "duration": 10.0,
+    "sample_rate": 25.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 128232
+  },
+  {
+    "pid": 13765,
+    "name": "HentaiLoop_tachimatsuba_Strong",
+    "kind": "humanoid",
+    "duration": 3.9432,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 211380
+  },
+  {
+    "pid": 13766,
+    "name": "HentaiLoop_tachimatsuba_Weak",
+    "kind": "humanoid",
+    "duration": 6.36,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 332912
+  },
+  {
+    "pid": 13448,
+    "name": "Him_ekiben_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232960
+  },
+  {
+    "pid": 13449,
+    "name": "Him_ekiben_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013604
+  },
+  {
+    "pid": 13450,
+    "name": "Him_ekiben_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13451,
+    "name": "Him_ekiben_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13452,
+    "name": "Him_ekiben_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13453,
+    "name": "Him_ekiben_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13454,
+    "name": "Him_fella_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232960
+  },
+  {
+    "pid": 13455,
+    "name": "Him_fella_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013600
+  },
+  {
+    "pid": 13456,
+    "name": "Him_fella_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216232
+  },
+  {
+    "pid": 13457,
+    "name": "Him_fella_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13458,
+    "name": "Him_fella_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13459,
+    "name": "Him_fella_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13460,
+    "name": "Him_guriguri_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 204680
+  },
+  {
+    "pid": 13461,
+    "name": "Him_guriguri_Finish",
+    "kind": "generic_transform",
+    "duration": 4.0437,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 151220
+  },
+  {
+    "pid": 13462,
+    "name": "Him_guriguri_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 210096
+  },
+  {
+    "pid": 13463,
+    "name": "Him_guriguri_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 204680
+  },
+  {
+    "pid": 13464,
+    "name": "Him_guriguri_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 114092
+  },
+  {
+    "pid": 13465,
+    "name": "Him_guriguri_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 114092
+  },
+  {
+    "pid": 13466,
+    "name": "Him_haimensokui_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210664
+  },
+  {
+    "pid": 13467,
+    "name": "Him_haimensokui_Finish",
+    "kind": "generic_transform",
+    "duration": 8.25,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 469948
+  },
+  {
+    "pid": 13468,
+    "name": "Him_haimensokui_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13469,
+    "name": "Him_haimensokui_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13470,
+    "name": "Him_haimensokui_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13471,
+    "name": "Him_haimensokui_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13472,
+    "name": "Him_ijibalance_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13473,
+    "name": "Him_ijibalance_Finish",
+    "kind": "generic_transform",
+    "duration": 11.12,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 631652
+  },
+  {
+    "pid": 13474,
+    "name": "Him_ijibalance_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13475,
+    "name": "Him_ijibalance_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13476,
+    "name": "Him_ijibalance_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13477,
+    "name": "Him_ijibalance_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13478,
+    "name": "Him_irruma_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210656
+  },
+  {
+    "pid": 13479,
+    "name": "Him_irruma_Finish",
+    "kind": "generic_transform",
+    "duration": 4.12,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 241328
+  },
+  {
+    "pid": 13480,
+    "name": "Him_irruma_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13481,
+    "name": "Him_irruma_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13482,
+    "name": "Him_irruma_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13483,
+    "name": "Him_irruma_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13484,
+    "name": "Him_kabe_grip_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232964
+  },
+  {
+    "pid": 13485,
+    "name": "Him_kabe_grip_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013604
+  },
+  {
+    "pid": 13486,
+    "name": "Him_kabe_grip_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13487,
+    "name": "Him_kabe_grip_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13488,
+    "name": "Him_kabe_grip_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13489,
+    "name": "Him_kabe_grip_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13490,
+    "name": "Him_kijoui_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 226340
+  },
+  {
+    "pid": 13491,
+    "name": "Him_kijoui_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 984584
+  },
+  {
+    "pid": 13492,
+    "name": "Him_kijoui_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 210096
+  },
+  {
+    "pid": 13493,
+    "name": "Him_kijoui_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 204680
+  },
+  {
+    "pid": 13494,
+    "name": "Him_kijoui_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 172184
+  },
+  {
+    "pid": 13495,
+    "name": "Him_kijoui_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 34,
+    "type_ids": {
+      "4": 34
+    },
+    "size_bytes": 172180
+  },
+  {
+    "pid": 13496,
+    "name": "Him_maesumata_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13497,
+    "name": "Him_maesumata_Finish",
+    "kind": "generic_transform",
+    "duration": 6.85,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 391880
+  },
+  {
+    "pid": 13498,
+    "name": "Him_maesumata_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13499,
+    "name": "Him_maesumata_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13500,
+    "name": "Him_maesumata_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13501,
+    "name": "Him_maesumata_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13502,
+    "name": "Him_matsuba_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13503,
+    "name": "Him_matsuba_Finish",
+    "kind": "generic_transform",
+    "duration": 7.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 433700
+  },
+  {
+    "pid": 13504,
+    "name": "Him_matsuba_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13505,
+    "name": "Him_matsuba_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204756
+  },
+  {
+    "pid": 13506,
+    "name": "Him_matsuba_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13507,
+    "name": "Him_matsuba_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13508,
+    "name": "Him_neback2_grip_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210664
+  },
+  {
+    "pid": 13509,
+    "name": "Him_neback2_grip_Finish",
+    "kind": "generic_transform",
+    "duration": 11.8333,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 670684
+  },
+  {
+    "pid": 13510,
+    "name": "Him_neback2_grip_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13511,
+    "name": "Him_neback2_grip_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13512,
+    "name": "Him_neback2_grip_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13513,
+    "name": "Him_neback2_grip_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13514,
+    "name": "Him_neback_grip_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232968
+  },
+  {
+    "pid": 13515,
+    "name": "Him_neback_grip_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013608
+  },
+  {
+    "pid": 13516,
+    "name": "Him_neback_grip_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13517,
+    "name": "Him_neback_grip_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13518,
+    "name": "Him_neback_grip_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13519,
+    "name": "Him_neback_grip_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13520,
+    "name": "Him_paizuri_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204756
+  },
+  {
+    "pid": 13521,
+    "name": "Him_paizuri_Finish",
+    "kind": "generic_transform",
+    "duration": 6.5,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 372364
+  },
+  {
+    "pid": 13522,
+    "name": "Him_paizuri_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13523,
+    "name": "Him_paizuri_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13524,
+    "name": "Him_paizuri_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13525,
+    "name": "Him_paizuri_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13526,
+    "name": "Him_seijoui2_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13527,
+    "name": "Him_seijoui2_Finish",
+    "kind": "generic_transform",
+    "duration": 8.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 456004
+  },
+  {
+    "pid": 13528,
+    "name": "Him_seijoui2_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13529,
+    "name": "Him_seijoui2_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204756
+  },
+  {
+    "pid": 13530,
+    "name": "Him_seijoui2_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13531,
+    "name": "Him_seijoui2_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13532,
+    "name": "Him_seijoui_After",
+    "kind": "generic_transform",
+    "duration": 6.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 347272
+  },
+  {
+    "pid": 13533,
+    "name": "Him_seijoui_Finish",
+    "kind": "generic_transform",
+    "duration": 13.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 734804
+  },
+  {
+    "pid": 13534,
+    "name": "Him_seijoui_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13535,
+    "name": "Him_seijoui_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204756
+  },
+  {
+    "pid": 13536,
+    "name": "Him_seijoui_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13537,
+    "name": "Him_seijoui_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13538,
+    "name": "Him_sumata_After",
+    "kind": "generic_transform",
+    "duration": 6.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 347268
+  },
+  {
+    "pid": 13539,
+    "name": "Him_sumata_Finish",
+    "kind": "generic_transform",
+    "duration": 13.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 734804
+  },
+  {
+    "pid": 13540,
+    "name": "Him_sumata_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13541,
+    "name": "Him_sumata_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204756
+  },
+  {
+    "pid": 13542,
+    "name": "Him_sumata_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13543,
+    "name": "Him_sumata_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13544,
+    "name": "Him_tachikanae_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13545,
+    "name": "Him_tachikanae_Finish",
+    "kind": "generic_transform",
+    "duration": 7.68,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 439280
+  },
+  {
+    "pid": 13546,
+    "name": "Him_tachikanae_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13547,
+    "name": "Him_tachikanae_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210664
+  },
+  {
+    "pid": 13548,
+    "name": "Him_tachikanae_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13549,
+    "name": "Him_tachikanae_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13550,
+    "name": "Him_tachimatsuba_After",
+    "kind": "generic_transform",
+    "duration": 3.6,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210664
+  },
+  {
+    "pid": 13551,
+    "name": "Him_tachimatsuba_Finish",
+    "kind": "generic_transform",
+    "duration": 10.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 567528
+  },
+  {
+    "pid": 13552,
+    "name": "Him_tachimatsuba_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13553,
+    "name": "Him_tachimatsuba_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13554,
+    "name": "Him_tachimatsuba_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13555,
+    "name": "Him_tachimatsuba_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13556,
+    "name": "Him_taimen_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232960
+  },
+  {
+    "pid": 13557,
+    "name": "Him_taimen_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013604
+  },
+  {
+    "pid": 13558,
+    "name": "Him_taimen_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216236
+  },
+  {
+    "pid": 13559,
+    "name": "Him_taimen_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 210660
+  },
+  {
+    "pid": 13560,
+    "name": "Him_taimen_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13561,
+    "name": "Him_taimen_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177200
+  },
+  {
+    "pid": 13562,
+    "name": "Him_tukue_grip_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232964
+  },
+  {
+    "pid": 13563,
+    "name": "Him_tukue_grip_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013608
+  },
+  {
+    "pid": 13564,
+    "name": "Him_tukue_grip_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13565,
+    "name": "Him_tukue_grip_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13566,
+    "name": "Him_tukue_grip_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13567,
+    "name": "Him_tukue_grip_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177204
+  },
+  {
+    "pid": 13568,
+    "name": "Him_ushirosumata_After",
+    "kind": "generic_transform",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 232968
+  },
+  {
+    "pid": 13569,
+    "name": "Him_ushirosumata_Finish",
+    "kind": "generic_transform",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 1013608
+  },
+  {
+    "pid": 13570,
+    "name": "Him_ushirosumata_Insert",
+    "kind": "generic_transform",
+    "duration": 3.7,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 216240
+  },
+  {
+    "pid": 13571,
+    "name": "Him_ushirosumata_Standby",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 204760
+  },
+  {
+    "pid": 13572,
+    "name": "Him_ushirosumata_Strong",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13573,
+    "name": "Him_ushirosumata_Weak",
+    "kind": "generic_transform",
+    "duration": 1.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 139,
+    "bindings": 35,
+    "type_ids": {
+      "4": 35
+    },
+    "size_bytes": 177208
+  },
+  {
+    "pid": 13895,
+    "name": "KA_Idle28_Laugh",
+    "kind": "humanoid",
+    "duration": 8.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 725300
+  },
+  {
+    "pid": 13580,
+    "name": "KA_Idle71_CatPose",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 153,
+    "bindings": 153,
+    "type_ids": {
+      "95": 153
+    },
+    "size_bytes": 456444
+  },
+  {
+    "pid": 13581,
+    "name": "KA_Idle73_IdolPose",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 158,
+    "bindings": 158,
+    "type_ids": {
+      "95": 158
+    },
+    "size_bytes": 471824
+  },
+  {
+    "pid": 13582,
+    "name": "KA_Idle89_CheekPointPose",
+    "kind": "humanoid",
+    "duration": 7.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 640540
+  },
+  {
+    "pid": 13718,
+    "name": "Kyousha_Exec",
+    "kind": "other",
+    "duration": 2.4167,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 12,
+    "bindings": 12,
+    "type_ids": {
+      "1": 4,
+      "137": 8
+    },
+    "size_bytes": 4380
+  },
+  {
+    "pid": 13589,
+    "name": "Life_bow",
+    "kind": "humanoid",
+    "duration": 2.8333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 52204
+  },
+  {
+    "pid": 13590,
+    "name": "Life_cold",
+    "kind": "humanoid",
+    "duration": 10.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 918924
+  },
+  {
+    "pid": 13591,
+    "name": "Life_feet",
+    "kind": "humanoid",
+    "duration": 5.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 151,
+    "bindings": 151,
+    "type_ids": {
+      "95": 151
+    },
+    "size_bytes": 507884
+  },
+  {
+    "pid": 13592,
+    "name": "Life_hands",
+    "kind": "humanoid",
+    "duration": 9.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 822088
+  },
+  {
+    "pid": 13593,
+    "name": "Life_hip",
+    "kind": "humanoid",
+    "duration": 7.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 152,
+    "bindings": 152,
+    "type_ids": {
+      "95": 152
+    },
+    "size_bytes": 628788
+  },
+  {
+    "pid": 13594,
+    "name": "Life_hot",
+    "kind": "humanoid",
+    "duration": 10.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 148,
+    "bindings": 148,
+    "type_ids": {
+      "95": 148
+    },
+    "size_bytes": 924652
+  },
+  {
+    "pid": 13595,
+    "name": "Life_look-around",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 529616
+  },
+  {
+    "pid": 13596,
+    "name": "Life_look-back",
+    "kind": "humanoid",
+    "duration": 8.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 156,
+    "bindings": 156,
+    "type_ids": {
+      "95": 156
+    },
+    "size_bytes": 765908
+  },
+  {
+    "pid": 13597,
+    "name": "Life_shoelace",
+    "kind": "humanoid",
+    "duration": 8.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 153,
+    "bindings": 153,
+    "type_ids": {
+      "95": 153
+    },
+    "size_bytes": 751280
+  },
+  {
+    "pid": 13598,
+    "name": "Life_shy",
+    "kind": "humanoid",
+    "duration": 8.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 764772
+  },
+  {
+    "pid": 13599,
+    "name": "Life_sitchair_a",
+    "kind": "humanoid",
+    "duration": 2.9667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 53824
+  },
+  {
+    "pid": 13600,
+    "name": "Life_sitchair_b",
+    "kind": "humanoid",
+    "duration": 6.4,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 74496
+  },
+  {
+    "pid": 13601,
+    "name": "Life_sitfloor",
+    "kind": "humanoid",
+    "duration": 7.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 141,
+    "bindings": 141,
+    "type_ids": {
+      "95": 141
+    },
+    "size_bytes": 626632
+  },
+  {
+    "pid": 13602,
+    "name": "Life_sleepy",
+    "kind": "humanoid",
+    "duration": 8.5,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 749888
+  },
+  {
+    "pid": 13603,
+    "name": "Life_sneeze",
+    "kind": "humanoid",
+    "duration": 3.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 147,
+    "bindings": 147,
+    "type_ids": {
+      "95": 147
+    },
+    "size_bytes": 324644
+  },
+  {
+    "pid": 13604,
+    "name": "Life_stretch",
+    "kind": "humanoid",
+    "duration": 6.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 158,
+    "bindings": 158,
+    "type_ids": {
+      "95": 158
+    },
+    "size_bytes": 593176
+  },
+  {
+    "pid": 13605,
+    "name": "Life_waiting",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 529612
+  },
+  {
+    "pid": 13577,
+    "name": "M_icha_C1-1",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 16048
+  },
+  {
+    "pid": 13578,
+    "name": "M_icha_C1-2",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 20244
+  },
+  {
+    "pid": 13579,
+    "name": "M_icha_C1-3",
+    "kind": "humanoid",
+    "duration": 3.3333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 119,
+    "bindings": 119,
+    "type_ids": {
+      "95": 119
+    },
+    "size_bytes": 17892
+  },
+  {
+    "pid": 13767,
+    "name": "Milltina_H10_After",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 418392
+  },
+  {
+    "pid": 13768,
+    "name": "Milltina_H10_Finish",
+    "kind": "humanoid",
+    "duration": 13.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 856880
+  },
+  {
+    "pid": 13769,
+    "name": "Milltina_H10_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 242984
+  },
+  {
+    "pid": 13770,
+    "name": "Milltina_H10_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13771,
+    "name": "Milltina_H10_Strong",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 84968
+  },
+  {
+    "pid": 13772,
+    "name": "Milltina_H10_Weak",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 264212
+  },
+  {
+    "pid": 13773,
+    "name": "Milltina_H11_After",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 293444
+  },
+  {
+    "pid": 13774,
+    "name": "Milltina_H11_Finish",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 1312112
+  },
+  {
+    "pid": 13775,
+    "name": "Milltina_H11_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279080
+  },
+  {
+    "pid": 13776,
+    "name": "Milltina_H11_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13777,
+    "name": "Milltina_H11_Strong",
+    "kind": "humanoid",
+    "duration": 0.3833,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 40412
+  },
+  {
+    "pid": 13778,
+    "name": "Milltina_H11_Weak",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 59952
+  },
+  {
+    "pid": 13779,
+    "name": "Milltina_H12_Finish",
+    "kind": "humanoid",
+    "duration": 6.85,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 38212
+  },
+  {
+    "pid": 13780,
+    "name": "Milltina_H12_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 24152
+  },
+  {
+    "pid": 13781,
+    "name": "Milltina_H12_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13782,
+    "name": "Milltina_H12_Strong",
+    "kind": "humanoid",
+    "duration": 0.5,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 9272
+  },
+  {
+    "pid": 13783,
+    "name": "Milltina_H12_Weak",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 10892
+  },
+  {
+    "pid": 13784,
+    "name": "Milltina_H13_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279080
+  },
+  {
+    "pid": 13785,
+    "name": "Milltina_H13_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13786,
+    "name": "Milltina_H14_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 217048
+  },
+  {
+    "pid": 13787,
+    "name": "Milltina_H14_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 16000
+  },
+  {
+    "pid": 13788,
+    "name": "Milltina_H15_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 217048
+  },
+  {
+    "pid": 13789,
+    "name": "Milltina_H15_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 16000
+  },
+  {
+    "pid": 13790,
+    "name": "Milltina_H16_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 217048
+  },
+  {
+    "pid": 13791,
+    "name": "Milltina_H16_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 16000
+  },
+  {
+    "pid": 13792,
+    "name": "Milltina_H17_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 195608
+  },
+  {
+    "pid": 13793,
+    "name": "Milltina_H17_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13794,
+    "name": "Milltina_H18_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 247496
+  },
+  {
+    "pid": 13795,
+    "name": "Milltina_H18_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13796,
+    "name": "Milltina_H19_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 197864
+  },
+  {
+    "pid": 13797,
+    "name": "Milltina_H19_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13798,
+    "name": "Milltina_H1_After",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 90932
+  },
+  {
+    "pid": 13799,
+    "name": "Milltina_H1_Finish",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 465768
+  },
+  {
+    "pid": 13800,
+    "name": "Milltina_H1_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 276824
+  },
+  {
+    "pid": 13801,
+    "name": "Milltina_H1_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13802,
+    "name": "Milltina_H1_Strong",
+    "kind": "humanoid",
+    "duration": 0.3333,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 57764
+  },
+  {
+    "pid": 13803,
+    "name": "Milltina_H1_Weak",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "82": 1,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 104832
+  },
+  {
+    "pid": 13804,
+    "name": "Milltina_H20_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 261032
+  },
+  {
+    "pid": 13805,
+    "name": "Milltina_H20_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13806,
+    "name": "Milltina_H21_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 202376
+  },
+  {
+    "pid": 13807,
+    "name": "Milltina_H21_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13808,
+    "name": "Milltina_H22_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 188840
+  },
+  {
+    "pid": 13809,
+    "name": "Milltina_H22_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13810,
+    "name": "Milltina_H23_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 193352
+  },
+  {
+    "pid": 13811,
+    "name": "Milltina_H23_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13812,
+    "name": "Milltina_H24_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 193352
+  },
+  {
+    "pid": 13813,
+    "name": "Milltina_H24_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13814,
+    "name": "Milltina_H25_Finish",
+    "kind": "humanoid",
+    "duration": 4.12,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 21044
+  },
+  {
+    "pid": 13815,
+    "name": "Milltina_H25_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 19640
+  },
+  {
+    "pid": 13816,
+    "name": "Milltina_H25_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13817,
+    "name": "Milltina_H25_Strong",
+    "kind": "humanoid",
+    "duration": 0.42,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 8760
+  },
+  {
+    "pid": 13818,
+    "name": "Milltina_H25_Weak",
+    "kind": "humanoid",
+    "duration": 0.8,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 9728
+  },
+  {
+    "pid": 13819,
+    "name": "Milltina_H2_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279080
+  },
+  {
+    "pid": 13820,
+    "name": "Milltina_H2_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13860,
+    "name": "Milltina_H2m_01",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "82": 1,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 104876
+  },
+  {
+    "pid": 13861,
+    "name": "Milltina_H2m_02",
+    "kind": "humanoid",
+    "duration": 0.3333,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "82": 1,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 58496
+  },
+  {
+    "pid": 13862,
+    "name": "Milltina_H2m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "82": 2,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 498144
+  },
+  {
+    "pid": 13863,
+    "name": "Milltina_H2m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 92964
+  },
+  {
+    "pid": 13821,
+    "name": "Milltina_H3_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 281336
+  },
+  {
+    "pid": 13822,
+    "name": "Milltina_H3_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13864,
+    "name": "Milltina_H3m_01",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 105048
+  },
+  {
+    "pid": 13865,
+    "name": "Milltina_H3m_02",
+    "kind": "humanoid",
+    "duration": 0.3333,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 58632
+  },
+  {
+    "pid": 13866,
+    "name": "Milltina_H3m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 335072
+  },
+  {
+    "pid": 13867,
+    "name": "Milltina_H3m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 63940
+  },
+  {
+    "pid": 13823,
+    "name": "Milltina_H4_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279080
+  },
+  {
+    "pid": 13824,
+    "name": "Milltina_H4_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13868,
+    "name": "Milltina_H4m_01",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 105268
+  },
+  {
+    "pid": 13869,
+    "name": "Milltina_H4m_02",
+    "kind": "humanoid",
+    "duration": 0.3833,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 65940
+  },
+  {
+    "pid": 13870,
+    "name": "Milltina_H4m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 321696
+  },
+  {
+    "pid": 13871,
+    "name": "Milltina_H4m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 60876
+  },
+  {
+    "pid": 13825,
+    "name": "Milltina_H5_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 276824
+  },
+  {
+    "pid": 13826,
+    "name": "Milltina_H5_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13872,
+    "name": "Milltina_H5m_01",
+    "kind": "humanoid",
+    "duration": 1.3333,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 198536
+  },
+  {
+    "pid": 13873,
+    "name": "Milltina_H5m_02",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 105300
+  },
+  {
+    "pid": 13874,
+    "name": "Milltina_H5m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 439604
+  },
+  {
+    "pid": 13875,
+    "name": "Milltina_H5m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 86564
+  },
+  {
+    "pid": 13827,
+    "name": "Milltina_H6_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 276824
+  },
+  {
+    "pid": 13828,
+    "name": "Milltina_H6_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13876,
+    "name": "Milltina_H6m_01",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "82": 1,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 104916
+  },
+  {
+    "pid": 13877,
+    "name": "Milltina_H6m_02",
+    "kind": "humanoid",
+    "duration": 0.3833,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "82": 1,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 65416
+  },
+  {
+    "pid": 13878,
+    "name": "Milltina_H6m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "82": 2,
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 336188
+  },
+  {
+    "pid": 13879,
+    "name": "Milltina_H6m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 61260
+  },
+  {
+    "pid": 13829,
+    "name": "Milltina_H7_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279080
+  },
+  {
+    "pid": 13830,
+    "name": "Milltina_H7_MassageReactHips",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 9,
+    "bindings": 9,
+    "type_ids": {
+      "95": 9
+    },
+    "size_bytes": 3152
+  },
+  {
+    "pid": 13831,
+    "name": "Milltina_H7_MassageReactShrug",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 5,
+    "bindings": 5,
+    "type_ids": {
+      "95": 5
+    },
+    "size_bytes": 2660
+  },
+  {
+    "pid": 13832,
+    "name": "Milltina_H7_MassageReactToes",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 2,
+    "bindings": 2,
+    "type_ids": {
+      "95": 2
+    },
+    "size_bytes": 2480
+  },
+  {
+    "pid": 13833,
+    "name": "Milltina_H7_MassageReactTwitch",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 7,
+    "bindings": 7,
+    "type_ids": {
+      "95": 7
+    },
+    "size_bytes": 2964
+  },
+  {
+    "pid": 13834,
+    "name": "Milltina_H7_MassageStandby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17128
+  },
+  {
+    "pid": 13835,
+    "name": "Milltina_H7_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13880,
+    "name": "Milltina_H7m_01",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 105348
+  },
+  {
+    "pid": 13881,
+    "name": "Milltina_H7m_02",
+    "kind": "humanoid",
+    "duration": 0.3333,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 58272
+  },
+  {
+    "pid": 13882,
+    "name": "Milltina_H7m_03",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 329640
+  },
+  {
+    "pid": 13883,
+    "name": "Milltina_H7m_04",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 60716
+  },
+  {
+    "pid": 13836,
+    "name": "Milltina_H8_After",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 97840
+  },
+  {
+    "pid": 13837,
+    "name": "Milltina_H8_Finish",
+    "kind": "humanoid",
+    "duration": 13.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 474968
+  },
+  {
+    "pid": 13838,
+    "name": "Milltina_H8_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 270056
+  },
+  {
+    "pid": 13839,
+    "name": "Milltina_H8_MassageReactHips",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 7,
+    "bindings": 7,
+    "type_ids": {
+      "95": 7
+    },
+    "size_bytes": 2960
+  },
+  {
+    "pid": 13840,
+    "name": "Milltina_H8_MassageReactShrug",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 5,
+    "bindings": 5,
+    "type_ids": {
+      "95": 5
+    },
+    "size_bytes": 2772
+  },
+  {
+    "pid": 13841,
+    "name": "Milltina_H8_MassageReactToes",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 2,
+    "bindings": 2,
+    "type_ids": {
+      "95": 2
+    },
+    "size_bytes": 2480
+  },
+  {
+    "pid": 13842,
+    "name": "Milltina_H8_MassageReactTwitch",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 7,
+    "bindings": 7,
+    "type_ids": {
+      "95": 7
+    },
+    "size_bytes": 2964
+  },
+  {
+    "pid": 13843,
+    "name": "Milltina_H8_MassageStandby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 7464
+  },
+  {
+    "pid": 13844,
+    "name": "Milltina_H8_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13845,
+    "name": "Milltina_H8_Strong",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 133324
+  },
+  {
+    "pid": 13846,
+    "name": "Milltina_H8_Weak",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 191572
+  },
+  {
+    "pid": 13847,
+    "name": "Milltina_H9_Finish",
+    "kind": "humanoid",
+    "duration": 6.5,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 40520
+  },
+  {
+    "pid": 13848,
+    "name": "Milltina_H9_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 26408
+  },
+  {
+    "pid": 13849,
+    "name": "Milltina_H9_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17120
+  },
+  {
+    "pid": 13850,
+    "name": "Milltina_H9_Strong",
+    "kind": "humanoid",
+    "duration": 0.36,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 9608
+  },
+  {
+    "pid": 13851,
+    "name": "Milltina_H9_Weak",
+    "kind": "humanoid",
+    "duration": 0.72,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 11452
+  },
+  {
+    "pid": 13583,
+    "name": "Milltina_Standing",
+    "kind": "humanoid",
+    "duration": 0.4167,
+    "sample_rate": 24.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 7456
+  },
+  {
+    "pid": 13705,
+    "name": "Mmd_double_assjob",
+    "kind": "humanoid",
+    "duration": 7.4667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 428132
+  },
+  {
+    "pid": 13706,
+    "name": "Mmd_double_assjob_2",
+    "kind": "humanoid",
+    "duration": 7.4667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 428132
+  },
+  {
+    "pid": 13707,
+    "name": "Mmd_double_legs_finish",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 289904
+  },
+  {
+    "pid": 13708,
+    "name": "Mmd_double_legs_finish_2",
+    "kind": "humanoid",
+    "duration": 5.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 289904
+  },
+  {
+    "pid": 13709,
+    "name": "Mmd_double_legs_missionary",
+    "kind": "humanoid",
+    "duration": 1.8667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 114316
+  },
+  {
+    "pid": 13710,
+    "name": "Mmd_double_legs_missionary_2",
+    "kind": "humanoid",
+    "duration": 1.8667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 114316
+  },
+  {
+    "pid": 13711,
+    "name": "Mmd_wall_back2",
+    "kind": "humanoid",
+    "duration": 10.3,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 562044
+  },
+  {
+    "pid": 13585,
+    "name": "Mx_stand_idle",
+    "kind": "humanoid",
+    "duration": 8.3333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 117384
+  },
+  {
+    "pid": 13586,
+    "name": "Mx_stand_phone",
+    "kind": "humanoid",
+    "duration": 38.8333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 1003108
+  },
+  {
+    "pid": 13587,
+    "name": "Mx_stand_text",
+    "kind": "humanoid",
+    "duration": 18.5333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 329976
+  },
+  {
+    "pid": 13588,
+    "name": "Mx_stand_weight",
+    "kind": "humanoid",
+    "duration": 16.6333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 314352
+  },
+  {
+    "pid": 13440,
+    "name": "Rig|Hit_Chest",
+    "kind": "humanoid",
+    "duration": 0.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 23600
+  },
+  {
+    "pid": 13887,
+    "name": "Rig|Hit_Head",
+    "kind": "humanoid",
+    "duration": 0.4333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 23384
+  },
+  {
+    "pid": 13889,
+    "name": "Rig|Idle_Loop",
+    "kind": "humanoid",
+    "duration": 2.5,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 23664
+  },
+  {
+    "pid": 13442,
+    "name": "Rig|Idle_Talking_Loop",
+    "kind": "humanoid",
+    "duration": 2.9333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 43064
+  },
+  {
+    "pid": 13441,
+    "name": "Rig|Interact",
+    "kind": "humanoid",
+    "duration": 2.0,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 25880
+  },
+  {
+    "pid": 13888,
+    "name": "Rig|Pistol_Aim_Down",
+    "kind": "humanoid",
+    "duration": 0.1667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 7456
+  },
+  {
+    "pid": 13443,
+    "name": "Rig|Pistol_Aim_Neutral",
+    "kind": "humanoid",
+    "duration": 0.1667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 7460
+  },
+  {
+    "pid": 13884,
+    "name": "Rig|Pistol_Aim_Up",
+    "kind": "humanoid",
+    "duration": 0.1667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 7456
+  },
+  {
+    "pid": 13893,
+    "name": "Rig|Pistol_Idle_Loop",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 12872
+  },
+  {
+    "pid": 13885,
+    "name": "Rig|Pistol_Shoot",
+    "kind": "humanoid",
+    "duration": 0.6333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 13780
+  },
+  {
+    "pid": 13438,
+    "name": "Rig|Walk_Loop",
+    "kind": "humanoid",
+    "duration": 1.3333,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 32268
+  },
+  {
+    "pid": 13444,
+    "name": "Scene",
+    "kind": "generic_transform",
+    "duration": 4.125,
+    "sample_rate": 24.0,
+    "loop_time": false,
+    "curves": 46,
+    "bindings": 13,
+    "type_ids": {
+      "4": 13
+    },
+    "size_bytes": 9276
+  },
+  {
+    "pid": 13445,
+    "name": "Scene",
+    "kind": "generic_transform",
+    "duration": 4.125,
+    "sample_rate": 24.0,
+    "loop_time": false,
+    "curves": 17,
+    "bindings": 5,
+    "type_ids": {
+      "4": 5
+    },
+    "size_bytes": 6696
+  },
+  {
+    "pid": 13446,
+    "name": "Scene",
+    "kind": "humanoid",
+    "duration": 1.8333,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 118092
+  },
+  {
+    "pid": 13447,
+    "name": "Scene",
+    "kind": "humanoid",
+    "duration": 6.65,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 220080
+  },
+  {
+    "pid": 13584,
+    "name": "StreetCarryPose",
+    "kind": "humanoid",
+    "duration": 1.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 6332
+  },
+  {
+    "pid": 13609,
+    "name": "StreetSleep_Fall",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 151,
+    "bindings": 151,
+    "type_ids": {
+      "95": 151
+    },
+    "size_bytes": 246168
+  },
+  {
+    "pid": 13610,
+    "name": "StreetSleep_Lie",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 142,
+    "bindings": 142,
+    "type_ids": {
+      "95": 142
+    },
+    "size_bytes": 503884
+  },
+  {
+    "pid": 13611,
+    "name": "StreetSleep_LieMirror",
+    "kind": "humanoid",
+    "duration": 6.0,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 142,
+    "bindings": 142,
+    "type_ids": {
+      "95": 142
+    },
+    "size_bytes": 503892
+  },
+  {
+    "pid": 13439,
+    "name": "StreetTurn_left180",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 244496
+  },
+  {
+    "pid": 13886,
+    "name": "StreetTurn_left90",
+    "kind": "humanoid",
+    "duration": 1.8,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 149,
+    "bindings": 149,
+    "type_ids": {
+      "95": 149
+    },
+    "size_bytes": 168252
+  },
+  {
+    "pid": 13891,
+    "name": "StreetTurn_right180",
+    "kind": "humanoid",
+    "duration": 2.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 151,
+    "bindings": 151,
+    "type_ids": {
+      "95": 151
+    },
+    "size_bytes": 246172
+  },
+  {
+    "pid": 13892,
+    "name": "StreetTurn_right90",
+    "kind": "humanoid",
+    "duration": 1.8,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 150,
+    "bindings": 150,
+    "type_ids": {
+      "95": 150
+    },
+    "size_bytes": 169408
+  },
+  {
+    "pid": 13890,
+    "name": "StreetTurn_start",
+    "kind": "humanoid",
+    "duration": 2.3333,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 153,
+    "bindings": 153,
+    "type_ids": {
+      "95": 153
+    },
+    "size_bytes": 220040
+  },
+  {
+    "pid": 13894,
+    "name": "StreetTurn_stop",
+    "kind": "humanoid",
+    "duration": 1.6667,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 153,
+    "bindings": 153,
+    "type_ids": {
+      "95": 153
+    },
+    "size_bytes": 161080
+  },
+  {
+    "pid": 13607,
+    "name": "Strip_muchi_tee_Blouse",
+    "kind": "humanoid",
+    "duration": 7.1,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 209972
+  },
+  {
+    "pid": 13608,
+    "name": "Strip_muchi_tee_Skirt",
+    "kind": "humanoid",
+    "duration": 10.1,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 283100
+  },
+  {
+    "pid": 13856,
+    "name": "Threesome_Mmd_double_assjob_Finish",
+    "kind": "humanoid",
+    "duration": 3.1133,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 185308
+  },
+  {
+    "pid": 13857,
+    "name": "Threesome_Mmd_double_assjob_Strong",
+    "kind": "humanoid",
+    "duration": 4.6293,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 269368
+  },
+  {
+    "pid": 13858,
+    "name": "Threesome_Mmd_double_legs_missionary_2_Strong",
+    "kind": "humanoid",
+    "duration": 1.1573,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 75108
+  },
+  {
+    "pid": 13859,
+    "name": "Threesome_Mmd_double_legs_missionary_Strong",
+    "kind": "humanoid",
+    "duration": 1.1573,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 102,
+    "bindings": 102,
+    "type_ids": {
+      "95": 102
+    },
+    "size_bytes": 75104
+  },
+  {
+    "pid": 13712,
+    "name": "Wall3P_After",
+    "kind": "humanoid",
+    "duration": 4.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 133,
+    "bindings": 131,
+    "type_ids": {
+      "95": 130,
+      "4": 1
+    },
+    "size_bytes": 60872
+  },
+  {
+    "pid": 13713,
+    "name": "Wall3P_Finish",
+    "kind": "humanoid",
+    "duration": 18.0,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 135,
+    "bindings": 133,
+    "type_ids": {
+      "95": 130,
+      "82": 2,
+      "4": 1
+    },
+    "size_bytes": 321696
+  },
+  {
+    "pid": 13714,
+    "name": "Wall3P_Insert",
+    "kind": "humanoid",
+    "duration": 3.7,
+    "sample_rate": 30.0,
+    "loop_time": false,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 279076
+  },
+  {
+    "pid": 13715,
+    "name": "Wall3P_Standby",
+    "kind": "humanoid",
+    "duration": 3.6,
+    "sample_rate": 30.0,
+    "loop_time": true,
+    "curves": 130,
+    "bindings": 130,
+    "type_ids": {
+      "95": 130
+    },
+    "size_bytes": 17116
+  },
+  {
+    "pid": 13716,
+    "name": "Wall3P_Strong",
+    "kind": "humanoid",
+    "duration": 0.3833,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 65940
+  },
+  {
+    "pid": 13717,
+    "name": "Wall3P_Weak",
+    "kind": "humanoid",
+    "duration": 0.6667,
+    "sample_rate": 60.0,
+    "loop_time": true,
+    "curves": 134,
+    "bindings": 132,
+    "type_ids": {
+      "95": 130,
+      "82": 1,
+      "4": 1
+    },
+    "size_bytes": 105264
+  },
+  {
+    "pid": 13618,
+    "name": "sippose01",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13619,
+    "name": "sippose02",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13620,
+    "name": "sippose03",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13621,
+    "name": "sippose04",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6096
+  },
+  {
+    "pid": 13622,
+    "name": "sippose05",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13623,
+    "name": "sippose06",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6204
+  },
+  {
+    "pid": 13624,
+    "name": "sippose07",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6204
+  },
+  {
+    "pid": 13625,
+    "name": "sippose08",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13626,
+    "name": "sippose09",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13627,
+    "name": "sippose10",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 88,
+    "bindings": 88,
+    "type_ids": {
+      "95": 88
+    },
+    "size_bytes": 5768
+  },
+  {
+    "pid": 13628,
+    "name": "sippose100",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13629,
+    "name": "sippose101",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 93,
+    "bindings": 93,
+    "type_ids": {
+      "95": 93
+    },
+    "size_bytes": 5968
+  },
+  {
+    "pid": 13630,
+    "name": "sippose102",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13631,
+    "name": "sippose103",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 93,
+    "bindings": 93,
+    "type_ids": {
+      "95": 93
+    },
+    "size_bytes": 5968
+  },
+  {
+    "pid": 13632,
+    "name": "sippose104",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13633,
+    "name": "sippose105",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13634,
+    "name": "sippose106",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13635,
+    "name": "sippose107",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 89,
+    "bindings": 89,
+    "type_ids": {
+      "95": 89
+    },
+    "size_bytes": 5808
+  },
+  {
+    "pid": 13636,
+    "name": "sippose108",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 93,
+    "bindings": 93,
+    "type_ids": {
+      "95": 93
+    },
+    "size_bytes": 5968
+  },
+  {
+    "pid": 13637,
+    "name": "sippose11",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13638,
+    "name": "sippose112",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 61,
+    "bindings": 61,
+    "type_ids": {
+      "95": 61
+    },
+    "size_bytes": 4688
+  },
+  {
+    "pid": 13639,
+    "name": "sippose12",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13640,
+    "name": "sippose13",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13641,
+    "name": "sippose14",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 96,
+    "bindings": 96,
+    "type_ids": {
+      "95": 94,
+      "137": 2
+    },
+    "size_bytes": 6088
+  },
+  {
+    "pid": 13642,
+    "name": "sippose15",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13643,
+    "name": "sippose16",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6048
+  },
+  {
+    "pid": 13644,
+    "name": "sippose18",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13645,
+    "name": "sippose19",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13646,
+    "name": "sippose23",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13647,
+    "name": "sippose24",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 89,
+    "bindings": 89,
+    "type_ids": {
+      "95": 89
+    },
+    "size_bytes": 6076
+  },
+  {
+    "pid": 13648,
+    "name": "sippose30",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6156
+  },
+  {
+    "pid": 13649,
+    "name": "sippose31",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13650,
+    "name": "sippose33",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 88,
+    "bindings": 88,
+    "type_ids": {
+      "95": 88
+    },
+    "size_bytes": 5768
+  },
+  {
+    "pid": 13651,
+    "name": "sippose34",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13652,
+    "name": "sippose37",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 87,
+    "bindings": 87,
+    "type_ids": {
+      "95": 87
+    },
+    "size_bytes": 5996
+  },
+  {
+    "pid": 13653,
+    "name": "sippose38",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13654,
+    "name": "sippose43",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6048
+  },
+  {
+    "pid": 13655,
+    "name": "sippose44",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13656,
+    "name": "sippose48",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13657,
+    "name": "sippose49",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13658,
+    "name": "sippose50",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13659,
+    "name": "sippose52",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13660,
+    "name": "sippose55",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13661,
+    "name": "sippose56",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13662,
+    "name": "sippose57",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6172
+  },
+  {
+    "pid": 13663,
+    "name": "sippose58",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13664,
+    "name": "sippose59",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13665,
+    "name": "sippose60",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 95,
+    "bindings": 95,
+    "type_ids": {
+      "95": 95
+    },
+    "size_bytes": 6316
+  },
+  {
+    "pid": 13666,
+    "name": "sippose61",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13667,
+    "name": "sippose62",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6120
+  },
+  {
+    "pid": 13668,
+    "name": "sippose63",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 93,
+    "bindings": 93,
+    "type_ids": {
+      "95": 93
+    },
+    "size_bytes": 5968
+  },
+  {
+    "pid": 13669,
+    "name": "sippose64",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 120,
+    "bindings": 102,
+    "type_ids": {
+      "4": 6,
+      "95": 96
+    },
+    "size_bytes": 6544
+  },
+  {
+    "pid": 13670,
+    "name": "sippose65",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13671,
+    "name": "sippose66",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6084
+  },
+  {
+    "pid": 13672,
+    "name": "sippose67",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13673,
+    "name": "sippose68",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13674,
+    "name": "sippose69",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13675,
+    "name": "sippose70",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 89,
+    "bindings": 89,
+    "type_ids": {
+      "95": 89
+    },
+    "size_bytes": 5932
+  },
+  {
+    "pid": 13676,
+    "name": "sippose71",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6008
+  },
+  {
+    "pid": 13677,
+    "name": "sippose72",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 88,
+    "bindings": 88,
+    "type_ids": {
+      "95": 88
+    },
+    "size_bytes": 6036
+  },
+  {
+    "pid": 13678,
+    "name": "sippose73",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 89,
+    "bindings": 89,
+    "type_ids": {
+      "95": 89
+    },
+    "size_bytes": 5808
+  },
+  {
+    "pid": 13679,
+    "name": "sippose74",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13680,
+    "name": "sippose75",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13681,
+    "name": "sippose76",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 5928
+  },
+  {
+    "pid": 13682,
+    "name": "sippose77",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13683,
+    "name": "sippose78",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 93,
+    "bindings": 93,
+    "type_ids": {
+      "95": 93
+    },
+    "size_bytes": 5968
+  },
+  {
+    "pid": 13684,
+    "name": "sippose79",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13685,
+    "name": "sippose80",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 5928
+  },
+  {
+    "pid": 13686,
+    "name": "sippose81",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6156
+  },
+  {
+    "pid": 13687,
+    "name": "sippose82",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13688,
+    "name": "sippose83",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 89,
+    "bindings": 89,
+    "type_ids": {
+      "95": 89
+    },
+    "size_bytes": 5808
+  },
+  {
+    "pid": 13689,
+    "name": "sippose84",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 94,
+    "bindings": 94,
+    "type_ids": {
+      "95": 94
+    },
+    "size_bytes": 6276
+  },
+  {
+    "pid": 13690,
+    "name": "sippose85",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13691,
+    "name": "sippose86",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5972
+  },
+  {
+    "pid": 13692,
+    "name": "sippose87",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6084
+  },
+  {
+    "pid": 13693,
+    "name": "sippose88",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 88,
+    "bindings": 88,
+    "type_ids": {
+      "95": 88
+    },
+    "size_bytes": 5768
+  },
+  {
+    "pid": 13694,
+    "name": "sippose89",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 6120
+  },
+  {
+    "pid": 13695,
+    "name": "sippose90",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 118,
+    "bindings": 100,
+    "type_ids": {
+      "4": 6,
+      "95": 94
+    },
+    "size_bytes": 6464
+  },
+  {
+    "pid": 13696,
+    "name": "sippose91",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 5928
+  },
+  {
+    "pid": 13697,
+    "name": "sippose92",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 6116
+  },
+  {
+    "pid": 13698,
+    "name": "sippose93",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 6196
+  },
+  {
+    "pid": 13699,
+    "name": "sippose94",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13700,
+    "name": "sippose95",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  },
+  {
+    "pid": 13701,
+    "name": "sippose96",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 88,
+    "bindings": 88,
+    "type_ids": {
+      "95": 88
+    },
+    "size_bytes": 5768
+  },
+  {
+    "pid": 13702,
+    "name": "sippose97",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 92,
+    "bindings": 92,
+    "type_ids": {
+      "95": 92
+    },
+    "size_bytes": 5928
+  },
+  {
+    "pid": 13703,
+    "name": "sippose98",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 90,
+    "bindings": 90,
+    "type_ids": {
+      "95": 90
+    },
+    "size_bytes": 5848
+  },
+  {
+    "pid": 13704,
+    "name": "sippose99",
+    "kind": "humanoid",
+    "duration": 0.0,
+    "sample_rate": 60.0,
+    "loop_time": false,
+    "curves": 91,
+    "bindings": 91,
+    "type_ids": {
+      "95": 91
+    },
+    "size_bytes": 5888
+  }
+]

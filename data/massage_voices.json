@@ -1,0 +1,170 @@
+{
+  "IntimacyVoice": {
+    "exhale": [
+      "breath_05",
+      "breath_09",
+      "breath_10",
+      "breath_11",
+      "breath_heavy_01",
+      "breath_heavy_02",
+      "breath_heavy_03",
+      "breath_heavy_07"
+    ],
+    "endure": [
+      "moan1_05",
+      "moan1_28",
+      "moan1_25",
+      "moan1_26",
+      "moan1_19",
+      "moan1_21",
+      "moan1_38",
+      "moan1_12",
+      "moan1_09",
+      "moan1_29",
+      "moan1_06"
+    ],
+    "startle": [
+      "gasp_01",
+      "gasp_02",
+      "gasp_03",
+      "gasp_04",
+      "gasp_05",
+      "gasp_06",
+      "gasp_07",
+      "gasp_08",
+      "gasp_09",
+      "gasp_10",
+      "gasp_11",
+      "gasp_12",
+      "gasp_13",
+      "gasp_14",
+      "gasp_15",
+      "gasp_16"
+    ]
+  },
+  "IntimacyVoice_ichigo": {
+    "exhale": [
+      "breath_01",
+      "breath_03",
+      "breath_10",
+      "breath_11",
+      "breath_12",
+      "breath_13",
+      "breath_heavy_02"
+    ],
+    "endure": [
+      "moan1_50",
+      "moan1_57",
+      "moan1_47",
+      "moan1_49",
+      "moan1_80",
+      "moan1_04",
+      "moan1_51",
+      "moan1_65",
+      "moan1_53",
+      "moan1_77",
+      "moan1_55",
+      "moan1_60"
+    ],
+    "startle": [
+      "gasp_01",
+      "gasp_02",
+      "gasp_03",
+      "gasp_04",
+      "gasp_05",
+      "gasp_06",
+      "gasp_07",
+      "gasp_08",
+      "gasp_09",
+      "gasp_10",
+      "gasp_11",
+      "gasp_12",
+      "gasp_13",
+      "gasp_14",
+      "gasp_15",
+      "gasp_16"
+    ]
+  },
+  "IntimacyVoice_moe": {
+    "exhale": [
+      "breath_05",
+      "breath_06",
+      "breath_11",
+      "breath_12",
+      "breath_heavy_03",
+      "breath_heavy_06",
+      "breath_heavy_08"
+    ],
+    "endure": [
+      "moan1_17",
+      "moan1_08",
+      "moan1_30",
+      "moan1_31",
+      "moan1_38",
+      "moan1_52",
+      "moan1_19",
+      "moan1_46",
+      "moan1_12",
+      "moan1_33",
+      "moan1_42",
+      "moan1_27"
+    ],
+    "startle": [
+      "gasp_01",
+      "gasp_02",
+      "gasp_03",
+      "gasp_04",
+      "gasp_05",
+      "gasp_06",
+      "gasp_07",
+      "gasp_08",
+      "gasp_09",
+      "gasp_10",
+      "gasp_11",
+      "gasp_12",
+      "gasp_13",
+      "gasp_14",
+      "gasp_15",
+      "gasp_16"
+    ]
+  },
+  "IntimacyVoice_yumeka": {
+    "exhale": [
+      "breath_01",
+      "breath_03",
+      "breath_05",
+      "breath_06",
+      "breath_08",
+      "breath_10",
+      "breath_13",
+      "breath_heavy_09",
+      "breath_heavy_13"
+    ],
+    "endure": [
+      "moan1_17",
+      "moan1_18",
+      "moan1_26",
+      "moan1_20",
+      "moan1_04",
+      "moan1_01"
+    ],
+    "startle": [
+      "gasp_01",
+      "gasp_02",
+      "gasp_03",
+      "gasp_04",
+      "gasp_05",
+      "gasp_06",
+      "gasp_07",
+      "gasp_08",
+      "gasp_09",
+      "gasp_10",
+      "gasp_11",
+      "gasp_12",
+      "gasp_13",
+      "gasp_14",
+      "gasp_15",
+      "gasp_16"
+    ]
+  }
+}
