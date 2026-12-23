@@ -502,9 +502,9 @@ struct LauncherWindow {
    ?Tr(L"無小鍵盤模式已啟用：非建築模式時，主鍵盤 0 開啟／關閉 EAI 面板，主鍵盤 1～9 轉為 EAI 快捷鍵（進入建築模式自動還原）。",
        L"No-Numpad Mode enabled: outside Building Mode, top-row 0 toggles the EAI panel and 1–9 trigger EAI shortcuts (restored in Building Mode).",
        L"テンキーレスモード有効：建築モード以外では上段 0 で EAI パネルを開閉し、上段 1～9 が EAI ショートカットになります（建築モード時は自動復帰）。")
-   :Tr(L"進入遊戲後按 Num0 開啟 EAI 面板，再連接遊戲入口。",
-       L"In the game, press Num0 to open the EAI panel, then connect to the game.",
-       L"ゲーム内でテンキーの 0 を押し、EAI パネルからゲームに接続してください。");
+   :Tr(L"啟動遊戲後自動連接，進入可操作場景按 Num0 開啟催眠互動介面。",
+       L"Auto-connects in game. Press Num0 in a playable scene to open HypnoEndfield.",
+       L"ゲーム内で自動接続します。操作可能シーンで Num0 を押すと催眠メニューが開きます。");
   if(model.vrMode&&model.noNumpadMode){
    hint+=Tr(L"\n無小鍵盤模式已啟用：非建築模式時主鍵盤 0～9 轉為 EAI 快捷鍵。",
             L"\nNo-Numpad Mode enabled: outside Building Mode, top-row 0–9 act as EAI shortcuts.",
