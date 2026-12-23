@@ -124,6 +124,6 @@ void PumpCalibrationPreview(){
  if(!PrepareCalibration(preview))return;auto priorStatus=panelStatus;
  if(!BeginPose(armedMode)){calibrationMode=false;if(panelStatus==priorStatus)Event("preview_start_failed_check_log");return;}
  if(pose.clip){SelectedTimelineClip();pose.clipTime=timelineDraft.time;pose.rangeStart=timelineDraft.start;pose.rangeEnd=timelineDraft.end>0?timelineDraft.end:pose.clip->duration;pose.rangeLoop=timelineDraft.loop;pose.clipPaused=syncAnimations?paused:(main?partnerPaused:paused);pose.scrubbing=pose.clipPaused;}
- if(pose.controlledClip){SelectedTimelineClip(true);pose.mainTime=mainTimelineDraft.time;pose.mainStart=mainTimelineDraft.start;pose.mainEnd=mainTimelineDraft.end;pose.mainRangeLoop=mainTimelineDraft.loop;pose.mainPaused=syncAnimations?paused:(main?paused:mainPaused);pose.mainScrubbing=pose.mainPaused;}
+ if(pose.controlledClip){SelectedTimelineClip(true);pose.mainTime=mainTimelineDraft.time;pose.mainStart=mainTimelineDraft.start;pose.mainEnd=mainTimelineDraft.end>0?mainTimelineDraft.end:pose.controlledClip->duration;pose.mainRangeLoop=mainTimelineDraft.loop;pose.mainPaused=syncAnimations?paused:(main?paused:mainPaused);pose.mainScrubbing=pose.mainPaused;}
  if(paused)Event("custom_animation_paused");
 }
