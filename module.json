@@ -8,8 +8,7 @@
   "libraries": {
     "windows-x64": "native/windows-x64/HypnoEndfield.Interaction.dll"
   },
-  "ui": "ui/index.html",
   "default_configuration": {},
   "dependencies": [],
-  "description": "HypnoEndfield standalone runtime — HypnoWorker positions, snapping alignment, and hypnosis interaction engine."
+  "description": "HypnoEndfield standalone runtime with built-in native HypnoWorker-style game UI."
 }
