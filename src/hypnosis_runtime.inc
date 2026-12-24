@@ -30,7 +30,7 @@ void SyncHypnoExpression(bool force = false) {
  if (!force && hypnoExpressionLinked && stage == hypnoLastSyncedStage) return;
  hypnoLastSyncedStage = stage;
  hypnoLastVoice = std::string(hypnoSession.ActiveVoiceCue());
- const auto expr = HypnoEndfield::ExpressionForStage(stage);
+ const auto expr = HypnoEndfield::ExpressionForStageAndMode(stage, hypnoSession.activeMode);
  ahegao.directBoneActive = false;
  ahegao.settings.autoLink = false;
  ahegao.settings.gazeMode = expr.gazeMode;
@@ -60,7 +60,7 @@ void PumpHypnosis(float dt) {
 
 Presets::Json HypnoJson() {
  const auto stage = hypnoSession.CurrentStage();
- const auto expr = HypnoEndfield::ExpressionForStage(stage);
+ const auto expr = HypnoEndfield::ExpressionForStageAndMode(stage, hypnoSession.activeMode);
  const auto ov = HypnoEndfield::OverlayForStage(stage);
  auto positions = Presets::Json::array();
  for (const auto& p : HypnoEndfield::kPositions) {
@@ -86,6 +86,8 @@ Presets::Json HypnoJson() {
   {"development", std::round(hypnoSession.development * 10.0f) / 10.0f},
   {"stage", static_cast<int>(stage)},
   {"stage_name", std::string(HypnoEndfield::StageNameZh(stage))},
+  {"mode", static_cast<int>(hypnoSession.activeMode)},
+  {"mode_name", std::string(HypnoEndfield::ModeNameZh(hypnoSession.activeMode))},
   {"archetype", static_cast<int>(hypnoSession.archetype)},
   {"weak_point", static_cast<int>(hypnoSession.weakPoint)},
   {"free_unlock", hypnoFreeUnlock},

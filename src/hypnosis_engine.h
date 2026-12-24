@@ -26,6 +26,14 @@ enum class Stage : int {
     Obedient = 5       // 順從／完全支配 (95..100)
 };
 
+enum class HypnoMode : int {
+    CommonSense = 0,   // 常識改變
+    Sleep = 1,         // 睡眠
+    Lover = 2,         // 戀人
+    Nympho = 3,        // 癡女化
+    TimeStop = 4       // 時間停止
+};
+
 enum class Archetype : int {
     DownerGal = 0,     // ダウナーギャル (low initial resistance, steady trance gain)
     TeasingDevil = 1,  // あざとい性悪女子 (medium resistance, higher weak-point bonus)
@@ -119,6 +127,17 @@ inline constexpr std::string_view StageNameZh(Stage s) noexcept {
     return "清醒";
 }
 
+inline constexpr std::string_view ModeNameZh(HypnoMode m) noexcept {
+    switch (m) {
+        case HypnoMode::CommonSense: return "常識改變";
+        case HypnoMode::Sleep:       return "睡眠";
+        case HypnoMode::Lover:       return "戀人";
+        case HypnoMode::Nympho:      return "癡女化";
+        case HypnoMode::TimeStop:    return "時間停止";
+    }
+    return "常識改變";
+}
+
 inline constexpr float ArchetypeGainMult(Archetype a) noexcept {
     switch (a) {
         case Archetype::DownerGal:    return 1.15f;
@@ -151,6 +170,43 @@ inline constexpr EaiExpressionDirective ExpressionForStage(Stage s) noexcept {
     return {};
 }
 
+inline constexpr EaiExpressionDirective ExpressionForStageAndMode(Stage s, HypnoMode m) noexcept {
+    auto d = ExpressionForStage(s);
+    if (s == Stage::Awake) return d;
+    switch (m) {
+        case HypnoMode::CommonSense:
+            return d;
+        case HypnoMode::Sleep:
+            d.gazeMode = 4;
+            d.gazeHold = true;
+            d.mouthMode = (static_cast<int>(s) >= static_cast<int>(Stage::ShallowTrance)) ? 1 : 0;
+            d.blushMode = (static_cast<int>(s) >= static_cast<int>(Stage::Induction)) ? 1 : 0;
+            d.blushIndex = 3;
+            return d;
+        case HypnoMode::Lover:
+            d.gazeMode = (static_cast<int>(s) >= static_cast<int>(Stage::DeepTrance)) ? 4 : 0;
+            d.pupilShrink = false;
+            d.gazeHold = false;
+            d.blushMode = 2;
+            d.blushIndex = 3;
+            d.climaxPreset = (static_cast<int>(s) >= static_cast<int>(Stage::Induction)) ? 2 : 1;
+            return d;
+        case HypnoMode::Nympho:
+            d.gazeMode = (static_cast<int>(s) >= static_cast<int>(Stage::ShallowTrance)) ? 3 : 4;
+            d.pupilShrink = true;
+            d.mouthMode = (static_cast<int>(s) >= static_cast<int>(Stage::Induction)) ? 2 : 1;
+            d.blushMode = 2;
+            d.blushIndex = 0;
+            d.climaxPreset = 3;
+            return d;
+        case HypnoMode::TimeStop:
+            d.gazeHold = true;
+            d.pupilShrink = true;
+            return d;
+    }
+    return d;
+}
+
 inline constexpr VisualOverlayDirective OverlayForStage(Stage s) noexcept {
     switch (s) {
         case Stage::Awake:         return {0.00f, 0.00f, 0.00f};
@@ -178,6 +234,7 @@ inline constexpr std::string_view RecommendedPhase(Stage s) noexcept {
 struct SessionState {
     Archetype archetype = Archetype::DownerGal;
     WeakPoint weakPoint = WeakPoint::Nape;
+    HypnoMode activeMode = HypnoMode::CommonSense;
     float depth = 0.0f;          // 0..100 hypnosis depth
     float resistance = 100.0f;   // 100..0 mental resistance
     float arousal = 0.0f;        // 0..100 pleasure / arousal
@@ -289,8 +346,8 @@ struct SessionState {
     void Tick(float dt) noexcept {
         if (!std::isfinite(dt) || dt <= 0.0f) return;
         dt = std::min(dt, 0.2f);
-        // Once in Obedient (>=95), hypnosis locks until SnapRelease
-        if (depth >= 95.0f) return;
+        // Once in Obedient (>=95) or TimeStop mode (>=40), hypnosis locks until SnapRelease
+        if (depth >= 95.0f || (activeMode == HypnoMode::TimeStop && depth >= 40.0f)) return;
         const float decay = ArchetypeDecayPerSec(archetype) * (trappedInTrance ? 0.5f : 1.0f);
         depth = std::max(0.0f, depth - decay * dt);
         arousal = std::max(0.0f, arousal - 1.2f * dt);
