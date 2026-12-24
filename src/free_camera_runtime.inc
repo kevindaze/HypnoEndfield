@@ -13,6 +13,7 @@ using CameraPush=void(__fastcall*)(void*,void*,void*);
 CameraPush cameraPushNext=nullptr;uint64_t cameraPushHook=0;bool cameraPushReady=false;
 bool ObserveGameCamera();void ApplyFreeCameraView();void ApplyFirstPersonCameraView(float dt=0.f);void StopFirstPersonCamera(const char* status);void ApplyVrCameraView(bool allowDualEyeRender=false);
 void __fastcall CameraPushDetour(void* self,void* state,void* method){
+ g_cameraPushRawEntries.fetch_add(1,std::memory_order_relaxed);
  if(cameraPushNext)cameraPushNext(self,state,method);
  if(!active)return;std::lock_guard lock(gate);
  if(GetCurrentThreadId()!=unityThread)return;

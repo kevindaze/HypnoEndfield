@@ -19,6 +19,7 @@ bool ClearCameraDither(const BE_HostApiV1* api,const void* method,void* camera){
 }
 
 void __fastcall CameraDitherDetour(void* camera,void* method){
+ g_cameraDitherRawEntries.fetch_add(1,std::memory_order_relaxed);
  if(cameraDither.next)cameraDither.next(camera,method);
  if(!camera||!cameraDither.enabled.load(std::memory_order_acquire)||cameraDither.fault.load())return;
  if(!ClearCameraDither(cameraDither.api,cameraDither.clearMethod,camera))
