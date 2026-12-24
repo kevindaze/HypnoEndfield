@@ -114,6 +114,145 @@ Presets::Json HypnoJson() {
  };
 }
 
+bool TrySwapHypnoClipsInPlace(const Presets::Entry& entry, const std::string& pairId, bool posChanged) {
+ if (!hook || !pose.pins || pose.mode != Mode::Custom || !pose.clip || !pose.controlledClip) return false;
+ if (pose.mainStopped || pose.partnerStopped) return false;
+ if (!Living(pose.root) || !Living(pose.reverse.root) || !Living(pose.head) ||
+     !Living(pose.model) || !Living(pose.targetModel)) return false;
+ if (!leases->owns(pose.root, id, pose.lease) || !leases->owns(pose.reverse.root, id, pose.reverse.lease)) return false;
+ if (!entry.animation.starts_with("clip:") || !entry.controlledAnimation.starts_with("clip:")) return false;
+ const std::string partnerCur = Presets::Identity(ObjectName(pose.targetModel));
+ if (entry.target != partnerCur) return false;
+ const auto pIt = animationLibrary.find(entry.animation.substr(5));
+ const auto mIt = animationLibrary.find(entry.controlledAnimation.substr(5));
+ if (pIt == animationLibrary.end() || mIt == animationLibrary.end()) return false;
+ auto newPartner = pIt->second;
+ auto newMain = mIt->second;
+ if (!newPartner || !newMain || !newPartner->absolute || !newMain->absolute) return false;
+ if (newPartner->targetActor != 1 || newMain->targetActor != 0) return false;
+ if (newPartner->targetCharacter != pose.clip->targetCharacter ||
+     newMain->targetCharacter != pose.controlledClip->targetCharacter) return false;
+
+ // Snapshot current visual bone transforms before swapping tracks so the transition crossfades smoothly.
+ std::vector<std::pair<bool, PoseMath::Quaternion>> prevRots(pose.customBones.size());
+ std::vector<std::pair<bool, PoseMath::Vector3>> prevPoss(pose.customBones.size());
+ for (size_t i = 0; i < pose.customBones.size(); ++i) {
+  auto& b = pose.customBones[i];
+  if (b.wrote) prevRots[i] = {true, b.written};
+  else {
+   PoseMath::Quaternion q{};
+   prevRots[i] = {Living(b.bone) && Rotation(b.bone, q), q};
+  }
+  if (b.positionWrote) prevPoss[i] = {true, b.positionWritten};
+  else {
+   PoseMath::Vector3 v{};
+   prevPoss[i] = {Living(b.bone) && Value(LocalPosition, b.bone, v), v};
+  }
+ }
+ const PoseMath::Vector3 prevPartnerAnchor = pose.partnerPlacement.anchor;
+ const PoseMath::Quaternion prevPartnerAnchorRot = pose.partnerPlacement.anchorRotation;
+
+ // Build bone-name lookup for both new clips and rebind tracks in place.
+ std::map<std::string, size_t> mainTrackByName, partnerTrackByName;
+ for (size_t i = 0; i < newMain->tracks.size(); ++i) {
+  if (newMain->tracks[i].actor == 0 && !newMain->tracks[i].keys.empty()) {
+   mainTrackByName[newMain->tracks[i].bone] = i;
+  }
+ }
+ for (size_t i = 0; i < newPartner->tracks.size(); ++i) {
+  if (newPartner->tracks[i].actor == 1 && !newPartner->tracks[i].keys.empty()) {
+   partnerTrackByName[newPartner->tracks[i].bone] = i;
+  }
+ }
+ for (auto& b : pose.customBones) {
+  if (!Living(b.bone)) continue;
+  const auto& map = (b.actor == 0) ? mainTrackByName : partnerTrackByName;
+  const auto clipSz = (b.actor == 0) ? newMain->tracks.size() : newPartner->tracks.size();
+  const auto name = ObjectName(b.bone);
+  if (auto it = map.find(name); it != map.end()) {
+   b.track = it->second;
+   b.holdRotation = false;
+  } else if (b.track < clipSz) {
+   b.track = clipSz;
+  }
+ }
+
+ // Swap clip pointers & playback clocks without touching leases or exiting the H-scene.
+ pose.clip = newPartner;
+ pose.controlledClip = newMain;
+ pose.clipTime = 0.f;
+ pose.mainTime = 0.f;
+ pose.rangeStart = 0.f;
+ pose.rangeEnd = newPartner->duration;
+ pose.mainStart = 0.f;
+ pose.mainEnd = newMain->duration;
+ pose.rangeLoop = false;
+ pose.mainRangeLoop = false;
+ pose.clipPaused = false;
+ pose.mainPaused = false;
+ pose.scrubbing = false;
+ pose.mainScrubbing = false;
+ pose.loopCount = 0;
+ pose.crossfadeDuration = 0.f;
+ pose.blendFromAnchorValid = false;
+ pendingSeek.reset();
+ pendingMainSeek.reset();
+ pendingPreview = false;
+ pendingSelectionStop = false;
+ restoreRequested = false;
+
+ // Re-apply draft metadata & attachment settings in place.
+ workflow.draft = entry;
+ workflow.draft.enabled = true;
+ workflow.draft.pairId = pairId;
+ gripTarget = entry.grip;
+ gripCurrent = entry.grip;
+ boneTarget = entry.bones;
+ controlledPose = entry.controlledPose;
+ controlledSupport = entry.controlledSupport;
+ supportTarget = entry.support;
+ selectedClip = newPartner->id;
+ selectedControlledClip = newMain->id;
+ timelineDraft = {newPartner->id, 0.f, 0.f, newPartner->duration, false};
+ mainTimelineDraft = {newMain->id, 0.f, 0.f, newMain->duration, false};
+ pose.contactAlignment = entry.contactAlignment;
+ pose.contactPairId = pairId;
+ ApplyDraftAttachment();
+
+ // Update partner placement anchor from sourceScene delta (if available) with smooth lerp.
+ RuntimeRetarget::SourceScenePlacement sp{};
+ if (newMain->sourceScene && newPartner->sourceScene) {
+  sp = RuntimeRetarget::ComputeSourceSceneRootDelta(*newMain->sourceScene, *newPartner->sourceScene, nullptr, nullptr);
+ }
+ auto& a = pose.placement;
+ auto& b = pose.partnerPlacement;
+ if (sp.active) {
+  b.anchor = Handshake::Add(a.anchor, PoseMath::Rotate(a.startRotation, sp.rootDelta));
+ } else {
+  b.anchor = Handshake::Add(a.anchor, PoseMath::Rotate(a.startRotation, {0.f, 0.f, newPartner->distance}));
+ }
+ b.anchorRotation = PoseMath::Multiply(a.startRotation, PoseMath::YawPitch(newPartner->partnerYaw, 0.f));
+
+ // Compute auto-contact offset BEFORE turning on crossfade so backfill/contact sampling uses exact t=0.
+ ComputeAutoContactOffset();
+
+ // Activate smooth crossfade over 0.22s (hides phase jumps & guriguri's 180° flip smoothly).
+ for (size_t i = 0; i < pose.customBones.size(); ++i) {
+  pose.customBones[i].blendFromValid = prevRots[i].first;
+  pose.customBones[i].blendFromRot = prevRots[i].second;
+  pose.customBones[i].blendFromPosValid = prevPoss[i].first;
+  pose.customBones[i].blendFromPos = prevPoss[i].second;
+ }
+ pose.blendFromPartnerAnchor = prevPartnerAnchor;
+ pose.blendFromPartnerAnchorRot = prevPartnerAnchorRot;
+ pose.blendFromAnchorValid = true;
+ pose.crossfadeElapsed = 0.f;
+ pose.crossfadeDuration = 0.22f;
+ Log("[HypnoSwap] In-place crossfade swap -> " + newPartner->id + " / " + newMain->id +
+     " (posChanged=" + std::to_string(int(posChanged)) + ", xf=0.22s)");
+ return true;
+}
+
 bool PlayHypnoPosition(const std::string& key, const std::string& phase) {
  const bool foundSpec = std::any_of(HypnoEndfield::kPositions.begin(), HypnoEndfield::kPositions.end(),
   [&](const auto& p) { return p.key == key; });
@@ -122,6 +261,7 @@ bool PlayHypnoPosition(const std::string& key, const std::string& phase) {
   hypnoStatus = "尚未解鎖此體位（請先提升催眠深度，或開啟「自由解鎖」）";
   return false;
  }
+ const bool posChanged = (key != hypnoActivePosition);
  const std::string effPhase = phase.empty() ? std::string(HypnoEndfield::RecommendedPhase(hypnoSession.CurrentStage())) : phase;
  const std::string pairId = FindHypnoPairId(key, effPhase);
  if (pairId.empty()) {
@@ -133,6 +273,21 @@ bool PlayHypnoPosition(const std::string& key, const std::string& phase) {
  syncAnimations = true;
  calibrationLoop = true;
  controlledLoop = true;
+
+ // Fast path: seamless in-place clip swap when already playing an H-scene with the same partner.
+ if (hook && pose.pins && pose.mode == Mode::Custom) {
+  const auto selected = pendingRoleSelection.empty() ? workflow.draft.target : pendingRoleSelection;
+  const auto activeControlled = Presets::ValidCharacter(lastControlled) ? lastControlled : workflow.draft.controlled;
+  Presets::Entry entry;
+  if (pairedAnimations.Resolve(pairId, activeControlled, selected, true, entry) &&
+      TrySwapHypnoClipsInPlace(entry, pairId, posChanged)) {
+   SyncHypnoExpression(true);
+   hypnoStatus = "已無縫切換：" + key + " (" + effPhase + ")";
+   pairedUiPending = true;
+   return true;
+  }
+ }
+
  if (!LoadPairedDraft(pairId)) {
   hypnoStatus = "載入體位失敗：" + panelStatus;
   return false;

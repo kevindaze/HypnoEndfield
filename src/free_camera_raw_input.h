@@ -138,14 +138,21 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   }
   const bool wheelEvt=(flags&RI_MOUSE_WHEEL)!=0;
   if(wheelEvt&&hypnoCam){orbitWheel+=int(static_cast<SHORT>(mouse.usButtonData));}
-  if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
-  if(hypnoCam&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){orbitDx+=mouse.lLastX;orbitDy+=mouse.lLastY;}
+  if(((own&&enabled&&keys[VK_RBUTTON])||(hypnoCam&&fpActive&&(keys[VK_RBUTTON]||keys[VK_LBUTTON])))&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
+  if(orbitActive&&Focused()&&!InteractionPanel::MouseOver()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){orbitDx+=mouse.lLastX;orbitDy+=mouse.lLastY;}
   if(suppress){mouse.lLastX=mouse.lLastY=0;mouse.usButtonFlags=mouse.usButtonData=0;mouse.ulRawButtons=0;++filteredPackets;}
-  else if(orbitActive&&!InteractionPanel::Editing()&&Focused()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON]||wheelEvt||(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP)))){
-   mouse.lLastX=mouse.lLastY=0;
-   mouse.usButtonFlags&=~(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP|RI_MOUSE_WHEEL);
-   if(wheelEvt)mouse.usButtonData=0;
-   ++filteredPackets;
+  else if((orbitActive||fpActive)&&!InteractionPanel::Editing()&&Focused()){
+   const bool blockR=fpActive&&(keys[VK_RBUTTON]||(flags&(RI_MOUSE_RIGHT_BUTTON_DOWN|RI_MOUSE_RIGHT_BUTTON_UP)));
+   const bool blockL=keys[VK_LBUTTON]||(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP));
+   const bool blockM=keys[VK_MBUTTON]||(flags&(RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP));
+   if(blockL||blockM||blockR||wheelEvt){
+    mouse.lLastX=mouse.lLastY=0;
+    USHORT mask=RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP|RI_MOUSE_WHEEL;
+    if(fpActive)mask|=RI_MOUSE_RIGHT_BUTTON_DOWN|RI_MOUSE_RIGHT_BUTTON_UP;
+    mouse.usButtonFlags&=~mask;
+    if(wheelEvt)mouse.usButtonData=0;
+    ++filteredPackets;
+   }
   }
   return true;
  }
@@ -187,7 +194,7 @@ template<class Read> inline void Poll(Read read,bool own,ULONGLONG now){
 }
 inline DWORD WINAPI Run(void*){
  MSG message{};PeekMessageW(&message,nullptr,0,0,PM_NOREMOVE);auto timer=SetTimer(nullptr,0,10,nullptr);const int key=hotkey.load();ObserveShortcut(key,(GetAsyncKeyState(key)&0x8000)!=0,false,GetTickCount64(),false);POINT last{};GetCursorPos(&last);if(started)SetEvent(started);
- while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);const int pdx=point.x-last.x,pdy=point.y-last.y;if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&now-lastMouse.load()>250){mouseX+=pdx;mouseY+=pdy;}if((orbitActive||fpActive)&&Focused()&&!InteractionPanel::MouseOver()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&(InteractionPanel::Editing()||now-lastMouse.load()>250)){orbitDx+=pdx;orbitDy+=pdy;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
+ while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);const int pdx=point.x-last.x,pdy=point.y-last.y;const bool fpHypno=fpActive&&Focused()&&!InteractionPanel::MouseOver();if(((own&&enabled&&keys[VK_RBUTTON])||(fpHypno&&(keys[VK_RBUTTON]||keys[VK_LBUTTON])))&&(InteractionPanel::Editing()||now-lastMouse.load()>250)){mouseX+=pdx;mouseY+=pdy;}if(orbitActive&&Focused()&&!InteractionPanel::MouseOver()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&(InteractionPanel::Editing()||now-lastMouse.load()>250)){orbitDx+=pdx;orbitDy+=pdy;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
  if(timer)KillTimer(nullptr,timer);return 0;
 }
 inline void Start(){if(!worker){started=CreateEventW(nullptr,TRUE,FALSE,nullptr);worker=CreateThread(nullptr,0,Run,nullptr,0,&workerId);if(worker&&started)WaitForSingleObject(started,2000);}}

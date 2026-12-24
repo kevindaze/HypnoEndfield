@@ -13,23 +13,29 @@ HWND topWnd = nullptr;
 HWND leftWnd = nullptr;
 HWND phoneWnd = nullptr;
 HWND aimWnd = nullptr;
+HWND pickerWnd = nullptr;
 bool classRegistered = false;
 
 bool phoneOpen = true;
 int phoneTab = 0; // 0 = Hypnosis app, 1 = Camera app
 bool touchMenuOpen = false;
+enum PickerMode { PickerNone = 0, PickerPositions = 1, PickerTargets = 2 };
+PickerMode pickerMode = PickerNone;
+RECT pickerAnchorScreen{};
+bool pickerAnchorBottom = false;
+std::vector<std::string> pickerTargets;
 float spiralAngle = 0.f;
 float spiralPulse = 0.f;
 ULONGLONG lastSpiralTick = 0;
 bool spiralTimerOn = false;
 
-enum WidgetId { W_Top = 0, W_Left = 1, W_Phone = 2, W_Aim = 3 };
+enum WidgetId { W_Top = 0, W_Left = 1, W_Phone = 2, W_Aim = 3, W_Picker = 4 };
 
 enum HitKind { HitButton = 0, HitSlider = 1, HitSpiral = 2 };
 
 bool lastInteractive = false;
 bool styleInitialized = false;
-bool IsHudHwnd(HWND h) { return h && (h == topWnd || h == leftWnd || h == phoneWnd || h == aimWnd); }
+bool IsHudHwnd(HWND h) { return h && (h == topWnd || h == leftWnd || h == phoneWnd || h == aimWnd || h == pickerWnd); }
 
 enum HudCmd {
  CmdNone = 0,
@@ -73,6 +79,9 @@ enum HudCmd {
  CmdRemoveSpawned,
  CmdNpcLock,
  CmdNpcBodyToggle,
+ CmdPickPosition,
+ CmdPickTarget,
+ CmdClosePicker,
 };
 
 struct Hit {
@@ -130,7 +139,7 @@ struct Surface {
  }
 };
 
-Surface surf[4];
+Surface surf[5];
 
 struct SliderDragState {
  bool active = false;
@@ -793,7 +802,7 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
 
    DrawStr(g, L"第一人稱視線目標", 18.f, y, float(w - 36), 17.f, 10.5f, kTextMuted);
    y += 19.f;
-   static const wchar_t* kLook[]{L"看女角臉", L"結合／胸", L"跟隨頭部"};
+   static const wchar_t* kLook[]{L"自由視角", L"軟鎖目標", L"跟隨頭部"};
    const float lw = (float(w - 36) - 8.f) / 3.f;
    for (int i = 0; i < 3; ++i) {
     DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 25.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 10.5f, false, 6.f);
@@ -834,7 +843,7 @@ void UpdateInteractiveStyle(bool interactive) {
  if (styleInitialized && interactive == lastInteractive) return;
  styleInitialized = true;
  lastInteractive = interactive;
- HWND list[]{topWnd, leftWnd, phoneWnd};
+ HWND list[]{topWnd, leftWnd, phoneWnd, pickerWnd};
  for (HWND h : list) {
   if (!h) continue;
   LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
@@ -847,6 +856,118 @@ void UpdateInteractiveStyle(bool interactive) {
   SetWindowLongPtrW(h, GWL_EXSTYLE, ex);
   SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
  }
+}
+
+void ClosePicker() {
+ pickerMode = PickerNone;
+ if (pickerWnd) ShowWindow(pickerWnd, SW_HIDE);
+}
+
+void RenderPicker(int originX, int originY, int clientW, int clientH) {
+ if (!pickerWnd) return;
+ if (pickerMode == PickerNone || !editing.load()) {
+  ShowWindow(pickerWnd, SW_HIDE);
+  return;
+ }
+ auto& sf = surf[W_Picker];
+ const bool isPos = (pickerMode == PickerPositions);
+ int cols = isPos ? 2 : 3;
+ int count = 0;
+ if (isPos) {
+  count = int(snapshot.hypnoPositions.size());
+ } else {
+  pickerTargets.clear();
+  for (const auto& op : snapshot.operatorRoster) {
+   if (!op.male && op.enabled) pickerTargets.push_back(op.id);
+  }
+  if (pickerTargets.empty()) pickerTargets = snapshot.targets;
+  count = int(pickerTargets.size());
+ }
+ const int rows = std::max(1, (count + cols - 1) / cols);
+ const float pad = 12.f;
+ const float headerH = 34.f;
+ const float cellH = isPos ? 30.f : 28.f;
+ const float gap = 5.f;
+ const float footerH = isPos ? 28.f : 38.f;
+ const int w = isPos ? 404 : 416;
+ const int h = int(std::ceil(pad + headerH + 6.f + rows * cellH + std::max(0, rows - 1) * gap + 10.f + footerH + pad));
+
+ if (!sf.Ensure(w, h)) return;
+ sf.Clear();
+ sf.hits.clear();
+
+ Gdiplus::Graphics g(sf.dc);
+ g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+ g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+
+ // Dark charcoal rounded card with subtle hot-pink rim matching PhoneHud / LeftHud
+ FillRoundGrad(g, 3.f, 3.f, float(w - 6), float(h - 6), 12.f,
+               C(254, 30, 19, 40), C(254, 17, 11, 25), &kPinkGlow, 1.5f, true);
+ FillRound(g, 12.f, 11.f, 4.f, 20.f, 2.f, kPink);
+
+ std::wstring title = isPos
+  ? (L"選擇體位  (" + std::to_wstring(count) + L")")
+  : (L"召喚 / 切換女性角色  (" + std::to_wstring(count) + L")");
+ DrawStr(g, title, 22.f, 9.f, float(w - 68), 26.f, 13.5f, kTextMain, Gdiplus::FontStyleBold);
+ DrawButton(g, sf, float(w - 40), 10.f, 28.f, 24.f, L"×", CmdClosePicker, 0, false, false, false, 14.f, false, 6.f);
+
+ const float gridTop = pad + headerH + 2.f;
+ const float gridW = float(w) - pad * 2.f;
+ const float cellW = (gridW - gap * float(cols - 1)) / float(cols);
+
+ if (isPos) {
+  for (int i = 0; i < count; ++i) {
+   const auto& p = snapshot.hypnoPositions[i];
+   const int col = i % cols, row = i / cols;
+   const float cx = pad + col * (cellW + gap);
+   const float cy = gridTop + row * (cellH + gap);
+   const int idx = int(sf.hits.size());
+   const bool hov = p.unlocked && sf.hover == idx;
+   const Gdiplus::Color stroke = p.active ? kPink : (hov ? kPinkGlow : kBorderSoft);
+   if (!p.unlocked) {
+    FillRound(g, cx, cy, cellW, cellH, 6.f, C(232, 34, 24, 40), &kBorderSoft, 1.f);
+    DrawStr(g, L"[鎖] " + Wide(p.name), cx + 8.f, cy, cellW - 44.f, cellH, 11.5f, kTextDim);
+   } else if (p.active) {
+    FillRoundGrad(g, cx, cy, cellW, cellH, 6.f, C(244, 148, 46, 106), C(244, 96, 30, 78), &stroke, 1.3f);
+    DrawStr(g, L"▶ " + Wide(p.name), cx + 8.f, cy, cellW - 44.f, cellH, 11.8f, C(255, 255, 238, 248), Gdiplus::FontStyleBold);
+   } else {
+    FillRound(g, cx, cy, cellW, cellH, 6.f, hov ? kBgBtnHover : kBgBtn, &stroke, 1.f);
+    DrawStr(g, Wide(p.name), cx + 8.f, cy, cellW - 44.f, cellH, 11.8f, kTextMain);
+   }
+   const wchar_t* badge = (p.attach == "mouth") ? L"口" : (p.attach == "chest") ? L"胸" : L"盆";
+   const Gdiplus::Color badgeCol = (p.attach == "mouth") ? kCyan : (p.attach == "chest") ? kGold : kPink;
+   FillRound(g, cx + cellW - 30.f, cy + 6.f, 22.f, cellH - 12.f, 4.f, C(210, 44, 28, 54), &badgeCol, 0.9f);
+   DrawStr(g, badge, cx + cellW - 30.f, cy + 5.f, 22.f, cellH - 10.f, 10.f, badgeCol, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
+   if (p.unlocked) AddHit(sf, cx, cy, cellW, cellH, CmdPickPosition, i);
+  }
+  const float fy = gridTop + rows * (cellH + gap) + 4.f;
+  DrawStr(g, L"無縫淡入切換 · 點擊體位立即套用（Esc 關閉）", pad, fy, gridW, footerH - 4.f, 10.5f, kTextMuted,
+          Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+ } else {
+  for (int i = 0; i < count; ++i) {
+   const auto& id = pickerTargets[i];
+   const int col = i % cols, row = i / cols;
+   const float cx = pad + col * (cellW + gap);
+   const float cy = gridTop + row * (cellH + gap);
+   const bool act = (id == snapshot.draftTarget);
+   const std::wstring lbl = EaiLanguage::Translate(Wide(CharacterNames::Name(id)));
+   DrawButton(g, sf, cx, cy, cellW, cellH, act ? (L"● " + lbl) : lbl, CmdPickTarget, i, false, act, false, 11.5f, false, 6.f);
+  }
+  const float fy = gridTop + rows * (cellH + gap) + 6.f;
+  DrawButton(g, sf, pad, fy, gridW, 28.f, L"移除已召喚女角", CmdRemoveSpawned, 0, false, false, false, 11.5f, false, 6.f);
+ }
+
+ int sx = pickerAnchorScreen.left;
+ int sy = pickerAnchorBottom ? (pickerAnchorScreen.top - h - 6) : (pickerAnchorScreen.bottom + 6);
+ if (isPos && pickerAnchorScreen.right > 0 && (originX + clientW - pickerAnchorScreen.right) >= w + 28) {
+  // Open to the right of LeftHud so pleasure/phase controls remain unobstructed
+  sx = pickerAnchorScreen.right + 18;
+  sy = originY + clientH - h - 16;
+ }
+ sx = std::clamp(sx, originX + 12, std::max(originX + 12, originX + clientW - w - 12));
+ sy = std::clamp(sy, originY + 68, std::max(originY + 68, originY + clientH - h - 12));
+ PushLayered(pickerWnd, sf, sx, sy);
+ SetWindowPos(pickerWnd, HWND_TOPMOST, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void RenderAim(int originX, int originY, int clientW, int clientH) {
@@ -945,6 +1066,7 @@ void RenderAim(int originX, int originY, int clientW, int clientH) {
 
 void HideAll() {
  if (spiralTimerOn && phoneWnd) { KillTimer(phoneWnd, 42); spiralTimerOn = false; }
+ ClosePicker();
  if (topWnd) ShowWindow(topWnd, SW_HIDE);
  if (leftWnd) ShowWindow(leftWnd, SW_HIDE);
  if (phoneWnd) ShowWindow(phoneWnd, SW_HIDE);
@@ -988,6 +1110,7 @@ void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
  SetWindowLongPtrW(leftWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  SetWindowLongPtrW(phoneWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  if (aimWnd) SetWindowLongPtrW(aimWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
+ if (pickerWnd) SetWindowLongPtrW(pickerWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  UpdateInteractiveStyle(editing.load());
 
  const bool wantSpiral = editing.load() && phoneOpen && phoneTab == 0;
@@ -1004,12 +1127,14 @@ void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
  RenderTop(origin.x, origin.y, int(client.right));
  RenderLeft(origin.x, origin.y, int(client.bottom));
  RenderPhone(origin.x, origin.y, int(client.right), int(client.bottom));
+ RenderPicker(origin.x, origin.y, int(client.right), int(client.bottom));
 }
 
 int WidgetFromHwnd(HWND hwnd) {
  if (hwnd == topWnd) return W_Top;
  if (hwnd == leftWnd) return W_Left;
  if (hwnd == phoneWnd) return W_Phone;
+ if (hwnd == pickerWnd) return W_Picker;
  return -1;
 }
 
@@ -1037,65 +1162,62 @@ void ApplySliderAt(int x) {
  }
 }
 
-void OpenTargetMenu(HWND anchor, RECT rc, bool anchorBottom = false) {
- HMENU menu = CreatePopupMenu();
- if (!menu) return;
- std::vector<std::string> females;
- for (const auto& op : snapshot.operatorRoster) {
-  if (!op.male && op.enabled) females.push_back(op.id);
+void TogglePicker(PickerMode mode, HWND anchor, RECT rc, bool anchorBottom) {
+ if (pickerMode == mode) {
+  ClosePicker();
+  return;
  }
- if (females.empty()) females = snapshot.targets;
- for (size_t i = 0; i < females.size(); ++i) {
-  auto lbl = EaiLanguage::Translate(Wide(CharacterNames::Name(females[i])));
-  UINT flags = MF_STRING | (females[i] == snapshot.draftTarget ? MF_CHECKED : 0);
-  if (i == 14) flags |= MF_MENUBARBREAK;
-  AppendMenuW(menu, flags, i + 1, lbl.c_str());
- }
- if (!females.empty()) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
- constexpr UINT kRemoveId = 9001;
- AppendMenuW(menu, MF_STRING, kRemoveId, L"移除已召喚女角");
- POINT pt{rc.left, anchorBottom ? (rc.top - 2) : (rc.bottom + 2)};
- ClientToScreen(anchor, &pt);
- const UINT align = anchorBottom ? TPM_BOTTOMALIGN : TPM_TOPALIGN;
- auto pick = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | align, pt.x, pt.y, anchor, nullptr);
- DestroyMenu(menu);
- if (!execute) return;
- if (pick == kRemoveId) {
-  execute({Action::RemoveSpawnedCharacter});
- } else if (pick && pick <= females.size()) {
-  execute({Action::HypnoSpawnFemale, 0, 0, females[pick - 1]});
+ POINT p0{rc.left, rc.top}, p1{rc.right, rc.bottom};
+ ClientToScreen(anchor, &p0);
+ ClientToScreen(anchor, &p1);
+ pickerAnchorScreen = {p0.x, p0.y, p1.x, p1.y};
+ pickerAnchorBottom = anchorBottom;
+ pickerMode = mode;
+ surf[W_Picker].hover = -1;
+ surf[W_Picker].pressed = -1;
+ RECT client{};
+ POINT origin{};
+ if (owner && GetClientRect(owner, &client) && ClientToScreen(owner, &origin)) {
+  RenderPicker(origin.x, origin.y, int(client.right), int(client.bottom));
  }
 }
 
+void OpenTargetMenu(HWND anchor, RECT rc, bool anchorBottom = false) {
+ TogglePicker(PickerTargets, anchor, rc, anchorBottom);
+}
+
 void OpenPositionMenu(HWND anchor, RECT rc) {
- HMENU menu = CreatePopupMenu();
- if (!menu) return;
- for (size_t i = 0; i < snapshot.hypnoPositions.size(); ++i) {
-  const auto& p = snapshot.hypnoPositions[i];
-  std::wstring lbl = (p.active ? L"▶ " : p.unlocked ? L"" : L"🔒 ") + Wide(p.name) +
-   L" · " + (p.attach == "mouth" ? L"口" : p.attach == "chest" ? L"胸" : L"盆");
-  if (!p.unlocked) lbl += L"（需" + Wide(p.requiredStageName) + L"）";
-  AppendMenuW(menu, MF_STRING | (p.active ? MF_CHECKED : 0) | (p.unlocked ? 0 : MF_GRAYED), i + 1, lbl.c_str());
- }
- POINT pt{rc.left, rc.top};
- ClientToScreen(anchor, &pt);
- auto pick = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_BOTTOMALIGN, pt.x, pt.y, anchor, nullptr);
- DestroyMenu(menu);
- if (pick && pick <= snapshot.hypnoPositions.size() && execute) {
-  execute({Action::HypnoPlayPosition, 0, 0, snapshot.hypnoPositions[pick - 1].key});
- }
+ TogglePicker(PickerPositions, anchor, rc, true);
 }
 
 void DispatchHit(HWND hwnd, const Hit& hit) {
  if (!execute && hit.cmd != CmdTogglePhone && hit.cmd != CmdPhoneTab &&
-     hit.cmd != CmdToggleTouchMenu && hit.cmd != CmdOpenAdvanced && hit.cmd != CmdCollapse) {
+     hit.cmd != CmdToggleTouchMenu && hit.cmd != CmdOpenAdvanced && hit.cmd != CmdCollapse &&
+     hit.cmd != CmdClosePicker) {
   return;
  }
  switch (hit.cmd) {
   case CmdTargetMenu: OpenTargetMenu(hwnd, hit.rc, false); break;
   case CmdSpawnFemaleMenu: OpenTargetMenu(hwnd, hit.rc, true); break;
+  case CmdClosePicker: ClosePicker(); break;
+  case CmdPickPosition:
+   if (hit.param >= 0 && hit.param < int(snapshot.hypnoPositions.size())) {
+    const auto& p = snapshot.hypnoPositions[hit.param];
+    if (p.unlocked) {
+     ClosePicker();
+     execute({Action::HypnoPlayPosition, 0, 0, p.key});
+    }
+   }
+   break;
+  case CmdPickTarget:
+   if (hit.param >= 0 && hit.param < int(pickerTargets.size())) {
+    const auto id = pickerTargets[hit.param];
+    ClosePicker();
+    execute({Action::HypnoSpawnFemale, 0, 0, id});
+   }
+   break;
   case CmdToggleFollow: execute({Action::HypnoFollowToggle}); break;
-  case CmdRemoveSpawned: execute({Action::RemoveSpawnedCharacter}); break;
+  case CmdRemoveSpawned: ClosePicker(); execute({Action::RemoveSpawnedCharacter}); break;
   case CmdNpcLock: execute({Action::NpcLock}); break;
   case CmdNpcBodyToggle: execute({Action::NpcBodyToggle}); break;
   case CmdLanguageMenu: ChooseLanguage(hwnd); break;
@@ -1182,8 +1304,12 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
   case WM_MOUSEACTIVATE: return editing.load() ? MA_ACTIVATE : MA_NOACTIVATE;
   case WM_KEYDOWN:
    if (w == VK_ESCAPE && editing.load()) {
-    HWND mainP = panel.load();
-    if (mainP) { SetExpanded(mainP, false); Tick(mainP); }
+    if (pickerMode != PickerNone) {
+     ClosePicker();
+    } else {
+     HWND mainP = panel.load();
+     if (mainP) { SetExpanded(mainP, false); Tick(mainP); }
+    }
    }
    return 0;
   case WM_TIMER:
@@ -1202,7 +1328,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
    }
    return 0;
   case WM_MOUSEMOVE:
-   if (wid >= 0 && wid < 3 && editing.load()) {
+   if (wid >= 0 && wid != W_Aim && editing.load()) {
     if (drag.active && drag.widget == wid) {
      ApplySliderAt(x);
      RECT client{};
@@ -1224,13 +1350,14 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
        if (wid == W_Top) RenderTop(origin.x, origin.y, int(client.right));
        else if (wid == W_Left) RenderLeft(origin.x, origin.y, int(client.bottom));
        else if (wid == W_Phone) RenderPhone(origin.x, origin.y, int(client.right), int(client.bottom));
+       else if (wid == W_Picker) RenderPicker(origin.x, origin.y, int(client.right), int(client.bottom));
       }
      }
     }
    }
    return 0;
   case WM_MOUSELEAVE:
-   if (wid >= 0 && wid < 3 && surf[wid].hover != -1) {
+   if (wid >= 0 && wid != W_Aim && surf[wid].hover != -1) {
     surf[wid].hover = -1;
     RECT client{};
     POINT origin{};
@@ -1238,11 +1365,12 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
      if (wid == W_Top) RenderTop(origin.x, origin.y, int(client.right));
      else if (wid == W_Left) RenderLeft(origin.x, origin.y, int(client.bottom));
      else if (wid == W_Phone) RenderPhone(origin.x, origin.y, int(client.right), int(client.bottom));
+     else if (wid == W_Picker) RenderPicker(origin.x, origin.y, int(client.right), int(client.bottom));
     }
    }
    return 0;
   case WM_LBUTTONDOWN:
-   if (wid >= 0 && wid < 3 && editing.load()) {
+   if (wid >= 0 && wid != W_Aim && editing.load()) {
     mouseCaptured = true;
     auto& sf = surf[wid];
     const int hi = HitAt(sf, x, y);
@@ -1256,7 +1384,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
    }
    return 0;
   case WM_LBUTTONUP:
-   if (wid >= 0 && wid < 3) {
+   if (wid >= 0 && wid != W_Aim) {
     const bool wasFpDrag = drag.active && drag.cmd == CmdFpSlider;
     drag.active = false;
     mouseCaptured = false;
@@ -1304,10 +1432,12 @@ void Init() {
  if (!leftWnd) leftWnd = CreateWindowExW(ex, kClassName, L"HypnoLeftHud", WS_POPUP, 0, 0, 324, 128, nullptr, nullptr, instance, nullptr);
  if (!phoneWnd) phoneWnd = CreateWindowExW(ex, kClassName, L"HypnoPhoneHud", WS_POPUP, 0, 0, 228, 78, nullptr, nullptr, instance, nullptr);
  if (!aimWnd) aimWnd = CreateWindowExW(ex, kClassName, L"HypnoAimHud", WS_POPUP, 0, 0, 480, 380, nullptr, nullptr, instance, nullptr);
+ if (!pickerWnd) pickerWnd = CreateWindowExW(ex, kClassName, L"HypnoPickerHud", WS_POPUP, 0, 0, 416, 400, nullptr, nullptr, instance, nullptr);
  HudLog("[HypnoHud] Init gdi=" + std::to_string(int(gdiStatus)) +
         " top=" + std::to_string(reinterpret_cast<uintptr_t>(topWnd)) +
         " left=" + std::to_string(reinterpret_cast<uintptr_t>(leftWnd)) +
         " phone=" + std::to_string(reinterpret_cast<uintptr_t>(phoneWnd)) +
+        " picker=" + std::to_string(reinterpret_cast<uintptr_t>(pickerWnd)) +
         " err=" + std::to_string(GetLastError()));
 }
 
@@ -1317,6 +1447,7 @@ void Shutdown() {
  if (leftWnd) { DestroyWindow(leftWnd); leftWnd = nullptr; }
  if (phoneWnd) { DestroyWindow(phoneWnd); phoneWnd = nullptr; }
  if (aimWnd) { DestroyWindow(aimWnd); aimWnd = nullptr; }
+ if (pickerWnd) { DestroyWindow(pickerWnd); pickerWnd = nullptr; }
  for (auto& sf : surf) sf.Free();
  if (classRegistered) { UnregisterClassW(kClassName, instance); classRegistered = false; }
  if (gdiToken) { Gdiplus::GdiplusShutdown(gdiToken); gdiToken = 0; }
@@ -1326,7 +1457,7 @@ bool MouseOverAny() {
  if (!editing.load()) return false;
  POINT cursor{};
  if (!GetCursorPos(&cursor)) return false;
- HWND list[]{topWnd, leftWnd, phoneWnd};
+ HWND list[]{topWnd, leftWnd, phoneWnd, pickerWnd};
  for (HWND h : list) {
   if (!h || !IsWindowVisible(h)) continue;
   RECT rc{};

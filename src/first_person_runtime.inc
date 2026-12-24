@@ -17,12 +17,21 @@
  float eyeForwardCm = 6.f;
  float eyeUpCm = 4.f;
  float fovDeg = 68.f;
- int lookMode = 0; // 0=partner_face, 1=partner_body (chest/pelvis by position), 2=head_forward
+ float fovGoal = 68.f;
+ int lookMode = 0; // 0=free_look (re-aim once on open/reset/swap), 1=soft_lock_partner, 2=head_forward
+ int lastLookMode = -1;
+ std::string lastPositionKey;
  float lookYawOffset = 0.f;
  float lookPitchOffset = 0.f;
+ float fpYaw = 0.f, fpYawGoal = 0.f;
+ float fpPitch = 0.f, fpPitchGoal = 0.f;
+ bool fpLookValid = false;
+ bool reaimRequested = false;
  float smoothedYaw = 0.f;
  float smoothedPitch = 0.f;
  bool smoothedValid = false;
+ PoseMath::Vector3 smoothedPos{};
+ bool smoothedPosValid = false;
  bool prevF6 = false;
 
  bool fpHidHead = false;
@@ -197,6 +206,9 @@ void RestoreFirstPersonCamera(bool keepHeadChoice = false) {
  firstPerson.writtenFov = -1.f;
  firstPerson.writtenNearClip = -1.f;
  firstPerson.smoothedValid = false;
+ firstPerson.smoothedPosValid = false;
+ firstPerson.fpLookValid = false;
+ firstPerson.reaimRequested = false;
  FreeCameraInput::orbitActive = false;
  ClearFirstPersonBoneCache();
  if (!keepHeadChoice && firstPerson.fpHidHead) {
@@ -257,6 +269,12 @@ bool BeginFirstPersonCamera() {
  firstPerson.writtenNearClip = -1.f;
  firstPerson.wrote = false;
  firstPerson.smoothedValid = false;
+ firstPerson.smoothedPosValid = false;
+ firstPerson.fpLookValid = false;
+ firstPerson.reaimRequested = true;
+ firstPerson.lastLookMode = firstPerson.lookMode;
+ firstPerson.lastPositionKey = hypnoActivePosition;
+ firstPerson.fovGoal = std::clamp(firstPerson.fovDeg, 40.f, 100.f);
  firstPerson.lookYawOffset = 0.f;
  firstPerson.lookPitchOffset = 0.f;
  firstPerson.enabled = true;
@@ -270,7 +288,7 @@ bool BeginFirstPersonCamera() {
  } else {
   firstPerson.fpHidHead = false;
  }
- firstPerson.status = "第一人稱已開啟 · 按住右鍵拖動視角 · F6 關閉";
+ firstPerson.status = "第一人稱已開啟 · 左/右鍵拖動自由轉頭 · 滾輪FOV · F6 關閉";
  Log("[FirstPerson] Enabled (autoHideHead=" + std::to_string(firstPerson.autoHideHead) +
      ", visMode=" + std::to_string(controlledVis.mode) +
      ", lookMode=" + std::to_string(firstPerson.lookMode) + ")");
@@ -296,15 +314,36 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
 
  const PoseMath::Vector3 eyeLocal{0.f, 0.08f + firstPerson.eyeUpCm * 0.01f, 0.07f + firstPerson.eyeForwardCm * 0.01f};
  const auto eyeOff = PoseMath::Rotate(chestFrame, eyeLocal);
- outPos = {headPos.x + eyeOff.x, headPos.y + eyeOff.y, headPos.z + eyeOff.z};
+ const PoseMath::Vector3 rawPos{headPos.x + eyeOff.x, headPos.y + eyeOff.y, headPos.z + eyeOff.z};
+ if (!firstPerson.smoothedPosValid || !std::isfinite(dt) || dt <= 0.f) {
+  firstPerson.smoothedPos = rawPos;
+  firstPerson.smoothedPosValid = true;
+ } else {
+  const float d = std::min(dt, 0.05f);
+  const float axz = 1.f - std::exp(-9.f * d);
+  const float ay = 1.f - std::exp(-6.5f * d);
+  firstPerson.smoothedPos.x += (rawPos.x - firstPerson.smoothedPos.x) * axz;
+  firstPerson.smoothedPos.y += (rawPos.y - firstPerson.smoothedPos.y) * ay;
+  firstPerson.smoothedPos.z += (rawPos.z - firstPerson.smoothedPos.z) * axz;
+ }
+ outPos = firstPerson.smoothedPos;
+
+ if (firstPerson.lookMode != firstPerson.lastLookMode) {
+  firstPerson.lastLookMode = firstPerson.lookMode;
+  firstPerson.reaimRequested = true;
+ }
+ if (hypnoActivePosition != firstPerson.lastPositionKey) {
+  firstPerson.lastPositionKey = hypnoActivePosition;
+  if (firstPerson.lookMode == 0) firstPerson.reaimRequested = true;
+ }
 
  float targetYaw = 0.f, targetPitch = 0.f;
  bool haveAim = false;
 
- if (firstPerson.lookMode != 2) {
+ auto findPartnerAim = [&](bool faceOnly) -> bool {
   EnsureFirstPersonPartnerBones();
   void* aimBone = nullptr;
-  if (firstPerson.lookMode == 0) {
+  if (faceOnly) {
    aimBone = firstPerson.partnerHead;
   } else {
    const std::string_view attachTarget = [&]() -> std::string_view {
@@ -313,38 +352,71 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
     }
     return {};
    }();
-   if (attachTarget == "mouth") {
-    aimBone = firstPerson.partnerHead;
-   } else if (attachTarget == "chest") {
-    aimBone = Living(firstPerson.partnerSpine2) ? firstPerson.partnerSpine2 : firstPerson.partnerHead;
-   } else {
-    aimBone = Living(firstPerson.partnerPelvis) ? firstPerson.partnerPelvis : firstPerson.partnerSpine2;
-   }
+   if (attachTarget == "mouth") aimBone = firstPerson.partnerHead;
+   else if (attachTarget == "chest") aimBone = Living(firstPerson.partnerSpine2) ? firstPerson.partnerSpine2 : firstPerson.partnerHead;
+   else aimBone = Living(firstPerson.partnerPelvis) ? firstPerson.partnerPelvis : firstPerson.partnerSpine2;
   }
   PoseMath::Vector3 aimPos{};
   if (Living(aimBone) && Value(Position, aimBone, aimPos) && PoseMath::Finite(aimPos)) {
-   haveAim = FirstPersonMath::DirToYawPitch(
+   return FirstPersonMath::DirToYawPitch(
     {aimPos.x - outPos.x, aimPos.y - outPos.y, aimPos.z - outPos.z}, targetYaw, targetPitch);
   }
- }
+  return false;
+ };
 
- if (!haveAim) {
-  const auto fwd = PoseMath::Rotate(chestFrame, {0.f, 0.f, 1.f});
-  haveAim = FirstPersonMath::DirToYawPitch(fwd, targetYaw, targetPitch);
-  if (!haveAim) return false;
+ float finalYaw = 0.f, finalPitch = 0.f;
+ if (firstPerson.lookMode == 0) {
+  // HypnoWorker-style Free Look: aim at partner face ONCE on open/reset/position-swap,
+  // then mouse drag steers fpYawGoal/fpPitchGoal directly with zero auto-tracking fight.
+  if (!firstPerson.fpLookValid || firstPerson.reaimRequested) {
+   haveAim = findPartnerAim(true);
+   if (!haveAim) {
+    const auto fwd = PoseMath::Rotate(chestFrame, {0.f, 0.f, 1.f});
+    haveAim = FirstPersonMath::DirToYawPitch(fwd, targetYaw, targetPitch);
+   }
+   if (!haveAim) return false;
+   firstPerson.fpYawGoal = targetYaw;
+   firstPerson.fpPitchGoal = std::clamp(targetPitch, -80.f, 80.f);
+   if (!firstPerson.fpLookValid) {
+    firstPerson.fpYaw = firstPerson.fpYawGoal;
+    firstPerson.fpPitch = firstPerson.fpPitchGoal;
+    firstPerson.fpLookValid = true;
+   }
+   firstPerson.reaimRequested = false;
+  }
+  if (dt > 0.f) {
+   firstPerson.fpYaw = FirstPersonMath::SmoothAngle(firstPerson.fpYaw, firstPerson.fpYawGoal, dt, 18.f);
+   firstPerson.fpPitch += (firstPerson.fpPitchGoal - firstPerson.fpPitch) * (1.f - std::exp(-18.f * std::min(dt, 0.05f)));
+  } else {
+   firstPerson.fpYaw = firstPerson.fpYawGoal;
+   firstPerson.fpPitch = firstPerson.fpPitchGoal;
+  }
+  finalYaw = FirstPersonMath::WrapDeg(firstPerson.fpYaw);
+  finalPitch = std::clamp(firstPerson.fpPitch, -85.f, 85.f);
+ } else {
+  if (firstPerson.lookMode == 1) haveAim = findPartnerAim(false);
+  if (!haveAim) {
+   const auto fwd = PoseMath::Rotate(chestFrame, {0.f, 0.f, 1.f});
+   haveAim = FirstPersonMath::DirToYawPitch(fwd, targetYaw, targetPitch);
+   if (!haveAim) return false;
+  }
+  const float trackRate = firstPerson.lookMode == 1 ? 5.f : 6.f;
+  if (!firstPerson.smoothedValid) {
+   firstPerson.smoothedYaw = targetYaw;
+   firstPerson.smoothedPitch = targetPitch;
+   firstPerson.fpYaw = 0.f;
+   firstPerson.fpPitch = 0.f;
+   firstPerson.smoothedValid = true;
+  } else if (dt > 0.f) {
+   firstPerson.smoothedYaw = FirstPersonMath::SmoothAngle(firstPerson.smoothedYaw, targetYaw, dt, trackRate);
+   firstPerson.smoothedPitch = FirstPersonMath::SmoothAngle(firstPerson.smoothedPitch, targetPitch, dt, trackRate);
+   const float offAlpha = 1.f - std::exp(-18.f * std::min(dt, 0.05f));
+   firstPerson.fpYaw += (firstPerson.lookYawOffset - firstPerson.fpYaw) * offAlpha;
+   firstPerson.fpPitch += (firstPerson.lookPitchOffset - firstPerson.fpPitch) * offAlpha;
+  }
+  finalYaw = FirstPersonMath::WrapDeg(firstPerson.smoothedYaw + firstPerson.fpYaw);
+  finalPitch = std::clamp(firstPerson.smoothedPitch + firstPerson.fpPitch, -85.f, 85.f);
  }
-
- if (!firstPerson.smoothedValid) {
-  firstPerson.smoothedYaw = targetYaw;
-  firstPerson.smoothedPitch = targetPitch;
-  firstPerson.smoothedValid = true;
- } else if (dt > 0.f) {
-  firstPerson.smoothedYaw = FirstPersonMath::SmoothAngle(firstPerson.smoothedYaw, targetYaw, dt);
-  firstPerson.smoothedPitch = FirstPersonMath::SmoothAngle(firstPerson.smoothedPitch, targetPitch, dt);
- }
-
- const float finalYaw = FirstPersonMath::WrapDeg(firstPerson.smoothedYaw + firstPerson.lookYawOffset);
- const float finalPitch = std::clamp(firstPerson.smoothedPitch + firstPerson.lookPitchOffset, -85.f, 85.f);
  outRot = PoseMath::YawPitch(finalYaw, finalPitch);
  return PoseMath::Normalize(outRot);
 }
@@ -447,7 +519,15 @@ void ApplyFirstPersonCameraView(float dt) {
   firstPerson.writtenPosition = pos;
   firstPerson.writtenRotation = rot;
  }
- const float targetFov = firstPerson.enabled ? std::clamp(firstPerson.fovDeg, 40.f, 100.f) : 52.f;
+ const float targetFov = firstPerson.enabled ? [&]() {
+  const float goal = std::clamp(firstPerson.fovGoal, 40.f, 100.f);
+  if (dt > 0.f) {
+   firstPerson.fovDeg += (goal - firstPerson.fovDeg) * (1.f - std::exp(-14.f * std::min(dt, 0.05f)));
+  } else {
+   firstPerson.fovDeg = goal;
+  }
+  return std::clamp(firstPerson.fovDeg, 40.f, 100.f);
+ }() : 52.f;
  if (std::abs(firstPerson.writtenFov - targetFov) > 0.1f) {
   if (WriteValue(CameraSetFov, firstPerson.camera, targetFov)) firstPerson.writtenFov = targetFov;
  }
@@ -571,7 +651,8 @@ void PumpFirstPersonCamera(float dt) {
    if (firstPerson.enabled) {
     firstPerson.lookYawOffset = 0.f;
     firstPerson.lookPitchOffset = 0.f;
-    firstPerson.fovDeg = 68.f;
+    firstPerson.reaimRequested = true;
+    firstPerson.fovGoal = 68.f;
    } else {
     ResetHypnoOrbitView(false);
    }
@@ -581,14 +662,18 @@ void PumpFirstPersonCamera(float dt) {
   const bool rightDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
 
   if (firstPerson.enabled) {
-   const int dx = (rightDown && (rdx != 0 || rdy != 0)) ? rdx : (leftDown ? odx : 0);
-   const int dy = (rightDown && (rdx != 0 || rdy != 0)) ? rdy : (leftDown ? ody : 0);
-   if (dx != 0 || dy != 0) {
-    firstPerson.lookYawOffset = std::clamp(firstPerson.lookYawOffset + float(dx) * 0.15f, -120.f, 120.f);
-    firstPerson.lookPitchOffset = std::clamp(firstPerson.lookPitchOffset + float(dy) * 0.15f, -75.f, 75.f);
+   if ((rightDown || leftDown) && (rdx != 0 || rdy != 0)) {
+    constexpr float kSens = 0.18f;
+    if (firstPerson.lookMode == 0) {
+     firstPerson.fpYawGoal = FirstPersonMath::WrapDeg(firstPerson.fpYawGoal + float(rdx) * kSens);
+     firstPerson.fpPitchGoal = std::clamp(firstPerson.fpPitchGoal + float(rdy) * kSens, -80.f, 80.f);
+    } else {
+     firstPerson.lookYawOffset = std::clamp(firstPerson.lookYawOffset + float(rdx) * kSens, -120.f, 120.f);
+     firstPerson.lookPitchOffset = std::clamp(firstPerson.lookPitchOffset + float(rdy) * kSens, -75.f, 75.f);
+    }
    }
    if (wheel != 0) {
-    firstPerson.fovDeg = std::clamp(firstPerson.fovDeg - float(wheel) / 120.f * 3.f, 40.f, 100.f);
+    firstPerson.fovGoal = std::clamp(firstPerson.fovGoal - float(wheel) / 120.f * 3.f, 40.f, 100.f);
    }
   } else {
    // HypnoWorker 1.4 exact controls:
