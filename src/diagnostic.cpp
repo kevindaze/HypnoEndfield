@@ -2579,10 +2579,13 @@ void PanelExecute(InteractionPanel::Command command){std::lock_guard lock(gate);
   firstPerson.lookMode=std::clamp(index,0,2);
   firstPerson.lookYawOffset=0.f;
   firstPerson.lookPitchOffset=0.f;
+  firstPerson.fpYaw=0.f;
+  firstPerson.fpPitch=0.f;
   firstPerson.smoothedValid=false;
+  firstPerson.smoothedRotValid=false;
   firstPerson.reaimRequested=true;
   SavePanelSettings();
-  panelStatus=firstPerson.lookMode==0?"第一人稱視線：自由視角":firstPerson.lookMode==1?"第一人稱視線：軟鎖目標":"第一人稱視線：跟隨頭部";
+  panelStatus=firstPerson.lookMode==0?"第一人稱視線：罪袋眼睛往前看":firstPerson.lookMode==1?"第一人稱視線：看女角臉":"第一人稱視線：自由轉頭";
   break;
  case A::HypnoHideGameUi:
   firstPerson.hypnoHideGameUi=!firstPerson.hypnoHideGameUi;

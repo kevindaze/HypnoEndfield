@@ -802,7 +802,7 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
 
    DrawStr(g, L"第一人稱視線目標", 18.f, y, float(w - 36), 17.f, 10.5f, kTextMuted);
    y += 19.f;
-   static const wchar_t* kLook[]{L"自由視角", L"軟鎖目標", L"跟隨頭部"};
+   static const wchar_t* kLook[]{L"眼睛視角", L"看女角臉", L"自由轉頭"};
    const float lw = (float(w - 36) - 8.f) / 3.f;
    for (int i = 0; i < 3; ++i) {
     DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 25.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 10.5f, false, 6.f);
