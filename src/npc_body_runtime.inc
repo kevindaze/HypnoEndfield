@@ -1,6 +1,7 @@
 // Universal street-NPC scanner, binder, and GPU-skinned HypnoWorker female body runtime.
 // Strictly uses local extracted hw_body_female.hwb (kept outside Git) and shares the existing
 // D3D11 marker hook from ejaculation_liquid_d3d11.cpp for depth-tested NPR skin rendering.
+#include "female_npc_catalog.h"
 
 struct NpcBodyBoundBone {
  void* tr = nullptr;
@@ -32,15 +33,23 @@ struct NpcBodyState {
  int castWeakPoint = 0;
 } npcBody;
 
+struct NearbyFemaleNpcEntry {
+ std::string key, name, rawName;
+ float distanceM = 0.f;
+ bool inReticle = false;
+};
+
 struct HypnoAimTargetState {
  bool hasTarget = false;
  bool isNpc = false;
  float distanceM = 0.f;
  std::string targetKey;
  std::string displayName;
- std::string status = "範圍內無目標 · 請將鏡頭對準角色";
+ std::string status = "範圍內無女性目標 · 請將鏡頭對準女角或女NPC";
  std::unique_ptr<Pins> pins;
  void* targetGo = nullptr;
+ std::vector<NearbyFemaleNpcEntry> nearbyFemaleNpcs;
+ std::string lastRosterSig;
  ULONGLONG lastScanAt = 0;
  ULONGLONG lastDiagLogAt = 0;
 } hypnoAim;
@@ -260,11 +269,38 @@ bool BindNpcBodyGo(void* go) {
 
  // Fallback bone lookup via hierarchy search if SMR bindposes missed any core bone
  int mappedCount = 0;
+ int treeFoundCount = 0;
  for (size_t i = 0; i < npcBody.asset.bones.size(); ++i) {
   if (hasBind[i]) { ++mappedCount; continue; }
   int budget = 4096;
   void* found = BreastFind(pRoot, npcBody.asset.bones[i].name, *pins, budget);
-  if (Living(found)) npcBody.bones[i].tr = found;
+  if (Living(found)) {
+   npcBody.bones[i].tr = found;
+   ++treeFoundCount;
+  }
+ }
+ if (mappedCount < 6) {
+  // Dump top hierarchy node names so we immediately know how Endfield names CPU-animated NPC bones.
+  std::string sample;
+  int dumped = 0;
+  auto dumpTree = [&](auto&& self, void* tr, int depth) -> void {
+   if (!Living(tr) || depth > 4 || dumped >= 22) return;
+   const std::string nm = ObjectName(tr);
+   if (dumped > 0) sample += ",";
+   sample += nm;
+   ++dumped;
+   int cc = 0;
+   if (!Value(ChildCount, tr, cc) || cc <= 0) return;
+   cc = std::min(cc, 12);
+   for (int ci = 0; ci < cc && dumped < 22; ++ci) {
+    void* cArgs[]{&ci};
+    void* ch = Call(Child, tr, cArgs);
+    if (Living(ch)) self(self, ch, depth + 1);
+   }
+  };
+  dumpTree(dumpTree, pRoot, 0);
+  Log("[NpcBody] RigProbe name=" + npcBody.npcName + " smrBind=" + std::to_string(mappedCount) +
+      " treeBip=" + std::to_string(treeFoundCount) + " nodes=" + sample);
  }
 
  // Compute automatic uniform body scale from NPC neck-to-foot height vs HW neckY
@@ -402,8 +438,9 @@ int CountCharacterSmrs(void* go, int& outMaxBones) {
  return usable;
 }
 
-// Scans squad operators AND Valley IV / street NPCs (Animator + SkinnedMeshRenderer roots)
-// and locks ONLY onto the closest valid skinned character inside the camera reticle cone & range.
+// Strictly scans FEMALE squad/spawned operators AND FEMALE street/Valley IV NPCs
+// (verified whitelist: npc_lady_*, npc_tpl_lady_*, npc_girl_*, etc.).
+// Never locks Mesh_all, FX objects, props, machines, or male NPCs.
 bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  const ULONGLONG now = GetTickCount64();
  if (!force && hypnoAim.lastScanAt && now >= hypnoAim.lastScanAt && now - hypnoAim.lastScanAt < 140) {
@@ -423,6 +460,7 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  };
 
  if (!hook) {
+  hypnoAim.nearbyFemaleNpcs.clear();
   clearAim("遊戲入口尚未連接");
   return false;
  }
@@ -437,16 +475,33 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
 
  constexpr float kMinDist = 0.35f;
  constexpr float kMaxDist = 10.0f;
+ constexpr float kListMaxDist = 30.0f;
  constexpr float kReticleRadius = 0.28f;
  constexpr float kAimCenterX = 0.50f;
  constexpr float kAimCenterY = 0.48f;
 
  Pins scan;
  std::vector<void*> seen;
+ std::vector<void*> operatorGos;
  auto alreadySeen = [&](void* go) -> bool {
   return std::find(seen.begin(), seen.end(), go) != seen.end();
  };
- if (Living(mainGo)) seen.push_back(mainGo);
+ if (Living(mainGo)) {
+  seen.push_back(mainGo);
+  operatorGos.push_back(mainGo);
+ }
+ auto isDescendantOfAny = [&](void* go, const std::vector<void*>& roots) -> bool {
+  if (!Living(go) || roots.empty()) return false;
+  void* tr = Call(GoTransform, go);
+  for (int d = 0; d < 8 && Living(tr); ++d) {
+   void* par = Call(Parent, tr);
+   if (!Living(par)) break;
+   void* parGo = Call(CompGetGo, par);
+   if (Living(parGo) && std::find(roots.begin(), roots.end(), parGo) != roots.end()) return true;
+   tr = par;
+  }
+  return false;
+ };
 
  void* bestGo = nullptr;
  bool bestIsNpc = false;
@@ -457,17 +512,9 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  float nearestOutDist = 1e9f;
  bool haveOutDist = false;
  int totalChecked = 0, inConeCount = 0;
+ std::vector<NearbyFemaleNpcEntry> foundFemaleNpcs;
 
- struct DumpRow {
-  float dist = 0.f, cx = 0.f, cy = 0.f;
-  int smrs = 0, maxBones = 0;
-  bool hasBip = false, isNpc = true;
-  std::string name;
- };
- const bool wantDump = verboseLog || (!hypnoAim.lastDiagLogAt || now - hypnoAim.lastDiagLogAt >= 2500);
- std::vector<DumpRow> dumpRows;
-
- auto tryCandidate = [&](void* go, bool isNpc, const std::string& keyOpt, const std::string& nameOpt, bool trustCharacter) {
+ auto considerFemaleTarget = [&](void* go, bool isNpc, const std::string& keyOpt, const std::string& nameOpt) {
   if (!Living(go) || alreadySeen(go)) return;
   bool activeHier = true;
   if (Value(GoActiveInHierarchy, go, activeHier) && !activeHier) return;
@@ -475,8 +522,14 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
   ++totalChecked;
 
   const std::string rawName = ObjectName(go);
-  const std::string lower = NpcMat::Lower(rawName);
-  if (!trustCharacter && NpcMat::IsFxOrPropName(lower)) return;
+  if (isNpc) {
+   // Strict female NPC whitelist + reject Mesh_all / FX / male NPCs / operator child meshes!
+   if (!FemaleNpcCatalog::IsFemaleNpcName(rawName)) return;
+   if (isDescendantOfAny(go, operatorGos)) return;
+  } else {
+   // Strictly exclude male operators from hypnosis lock too!
+   if (!keyOpt.empty() && OperatorRoster::Male(keyOpt)) return;
+  }
 
   void* tr = Call(GoTransform, go);
   if (!Living(tr)) return;
@@ -486,41 +539,28 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
   PoseMath::Vector3 vp{};
   void* vpArgs[]{&aimPt};
   if (!Value(WorldToViewportPoint, cam, vp, vpArgs) || !PoseMath::Finite(vp)) return;
-  if (vp.z < kMinDist || vp.z > 14.0f) return;
+  if (vp.z < kMinDist) return;
 
   const float cDist = std::hypot(vp.x - kAimCenterX, vp.y - kAimCenterY);
   const bool inRect = (vp.x >= 0.02f && vp.x <= 0.98f && vp.y >= 0.02f && vp.y <= 0.98f);
+  const bool inCone = inRect && (cDist <= kReticleRadius) && (vp.z <= kMaxDist);
 
-  // For diagnostic dump of closest visible candidates, inspect SMRs even slightly outside cone
-  if (wantDump && inRect && vp.z <= 12.0f) {
-   int mb = 0;
-   const int sc = CountCharacterSmrs(go, mb);
-   if (sc > 0 || trustCharacter || NpcMat::LooksLikeCharacterName(lower)) {
-    dumpRows.push_back({vp.z, vp.x, vp.y, sc, mb, false, isNpc, rawName});
-   }
+  if (isNpc && vp.z <= kListMaxDist) {
+   foundFemaleNpcs.push_back({
+    "npc:" + rawName,
+    FemaleNpcCatalog::DisplayNameZh(rawName),
+    rawName,
+    vp.z,
+    inCone
+   });
   }
 
-  if (!inRect || cDist > kReticleRadius || vp.z > kMaxDist) {
-   if (trustCharacter && vp.z < nearestOutDist) {
+  if (!inCone) {
+   if (vp.z < nearestOutDist) {
     nearestOutDist = vp.z;
     haveOutDist = true;
    }
    return;
-  }
-
-  // Strictly require real skinned character geometry for any NPC (blocks FX/particles like P_fxbat_endminm_*)!
-  int maxBones = 0;
-  const int smrCount = CountCharacterSmrs(go, maxBones);
-  if (!trustCharacter && smrCount <= 0) return;
-
-  if (!trustCharacter && maxBones < 10 && !NpcMat::LooksLikeCharacterName(lower)) {
-   int budget = 2048;
-   void* head = BreastFind(tr, "Bip001_Head", scan, budget);
-   if (!Living(head)) {
-    budget = 2048;
-    void* pelv = BreastFind(tr, "Bip001_Pelvis", scan, budget);
-    if (!Living(pelv)) return;
-   }
   }
 
   ++inConeCount;
@@ -535,27 +575,29 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
     bestName = nameOpt.empty() ? CharacterNames::Name(keyOpt) : nameOpt;
    } else {
     bestKey = "npc:" + rawName;
-    bestName = NpcMat::CleanNpcDisplayName(rawName);
+    bestName = FemaleNpcCatalog::DisplayNameZh(rawName);
    }
   }
  };
 
- // 1. Party squad operators
+ // 1. Party squad FEMALE operators
  EachPartner(scan, [&](void*, void* go, int) {
   if (!Living(go)) return;
+  operatorGos.push_back(go);
   const std::string id = Presets::Identity(ObjectName(go));
-  tryCandidate(go, false, id, CharacterNames::Name(id), true);
+  considerFemaleTarget(go, false, id, CharacterNames::Name(id));
  });
 
  // 2. Spawned female operator (from Summon menu)
  if (spawnedCharacter.object && Living(spawnedCharacter.object)) {
+  operatorGos.push_back(spawnedCharacter.object);
   const std::string sid = !spawnedCharacter.identity.empty()
    ? spawnedCharacter.identity
    : Presets::Identity(ObjectName(spawnedCharacter.object));
-  tryCandidate(spawnedCharacter.object, false, sid, CharacterNames::Name(sid), true);
+  considerFemaleTarget(spawnedCharacter.object, false, sid, CharacterNames::Name(sid));
  }
 
- // 3. All active Unity Animator roots (covers standard animated NPCs)
+ // 3. All active Unity Animator roots matching our strict FEMALE NPC whitelist (no Mesh_all, no male NPCs!)
  int dim = 0;
  void* lenArgs[]{&dim};
  int animCount = 0;
@@ -570,68 +612,37 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
     if (!Living(anim)) continue;
     void* go = Call(CompGetGo, anim);
     if (!Living(go)) continue;
-    tryCandidate(go, true, {}, {}, false);
+    considerFemaleTarget(go, true, {}, {});
    }
   }
  }
 
- // 4. Valley IV / NPCCPUAnimator street NPCs: inspect SkinnedMeshRenderer roots cleanly (max 2 safe hops)
- int smrTotal = 0;
- int smrExtraChecked = 0;
- if (skinnedRenderer.type_object) {
-  void* findArgs[]{skinnedRenderer.type_object};
-  void* arr = Call(FindCanvases, nullptr, findArgs);
-  if (arr && Value(Length, arr, smrTotal, lenArgs) && smrTotal > 0) {
-   const int lim = std::min(smrTotal, 800);
-   for (int i = 0; i < lim; ++i) {
-    void* iArgs[]{&i};
-    void* smr = Call(Item, arr, iArgs);
-    if (!Living(smr)) continue;
-    const std::string rname = ObjectName(smr);
-    if (IsShadowProxyRendererName(rname)) continue;
-    void* go = Call(CompGetGo, smr);
-    if (!Living(go)) continue;
-    void* curTr = Call(GoTransform, go);
-    if (!Living(curTr)) continue;
-    // Climb at most 2 hops ONLY while parent is not a scene/manager container
-    void* pickGo = go;
-    for (int hop = 0; hop < 2; ++hop) {
-     void* par = Call(Parent, curTr);
-     if (!Living(par)) break;
-     void* parGo = Call(CompGetGo, par);
-     if (!Living(parGo)) break;
-     const std::string pl = NpcMat::Lower(ObjectName(parGo));
-     if (pl.find("world") != std::string::npos || pl.find("manager") != std::string::npos ||
-         pl.find("pool") != std::string::npos || pl.find("group") != std::string::npos ||
-         pl.find("layer") != std::string::npos || pl.find("container") != std::string::npos ||
-         pl.find("scene") != std::string::npos || pl.find("level") != std::string::npos) break;
-     curTr = par;
-     pickGo = parGo;
-     if (NpcMat::LooksLikeCharacterName(pl)) break;
-    }
-    if (!alreadySeen(pickGo)) {
-     ++smrExtraChecked;
-     tryCandidate(pickGo, true, {}, {}, false);
-    }
-   }
+ std::sort(foundFemaleNpcs.begin(), foundFemaleNpcs.end(),
+           [](const NearbyFemaleNpcEntry& a, const NearbyFemaleNpcEntry& b) { return a.distanceM < b.distanceM; });
+ hypnoAim.nearbyFemaleNpcs = foundFemaleNpcs;
+
+ // Log the live Valley IV female NPC whitelist whenever it changes (so we can verify zero male NPCs / zero Mesh_all!).
+ std::string sig;
+ for (const auto& e : foundFemaleNpcs) sig += e.rawName + ";";
+ if (sig != hypnoAim.lastRosterSig) {
+  hypnoAim.lastRosterSig = sig;
+  std::string summary;
+  const size_t lim = std::min<size_t>(foundFemaleNpcs.size(), 16);
+  for (size_t i = 0; i < lim; ++i) {
+   if (i > 0) summary += ", ";
+   summary += foundFemaleNpcs[i].rawName + "(" + std::to_string(foundFemaleNpcs[i].distanceM).substr(0, 4) + "m)";
   }
+  Log("[FemaleNpcList] count=" + std::to_string(foundFemaleNpcs.size()) + " [" + summary + "]");
  }
 
+ const bool wantDump = verboseLog || (!hypnoAim.lastDiagLogAt || now - hypnoAim.lastDiagLogAt >= 3000);
  if (wantDump) {
   hypnoAim.lastDiagLogAt = now;
-  Log("[AimScan] anim=" + std::to_string(animCount) + " smr=" + std::to_string(smrTotal) +
-      " smrNew=" + std::to_string(smrExtraChecked) + " checked=" + std::to_string(totalChecked) +
+  Log("[AimScan] anim=" + std::to_string(animCount) +
+      " checked=" + std::to_string(totalChecked) +
+      " femaleNpcs=" + std::to_string(foundFemaleNpcs.size()) +
       " inCone=" + std::to_string(inConeCount) +
       " hit=" + (bestGo ? (bestKey + "@" + std::to_string(bestDist).substr(0, 4) + "m") : std::string("none")));
-  std::sort(dumpRows.begin(), dumpRows.end(), [](const DumpRow& a, const DumpRow& b) { return a.dist < b.dist; });
-  const size_t nDump = std::min<size_t>(dumpRows.size(), 6);
-  for (size_t di = 0; di < nDump; ++di) {
-   const auto& r = dumpRows[di];
-   char db[220]{};
-   std::snprintf(db, sizeof(db), "[AimDump] #%zu '%s' d=%.2fm vp=(%.2f,%.2f) smr=%d bones=%d npc=%d",
-    di, r.name.c_str(), r.dist, r.cx, r.cy, r.smrs, r.maxBones, int(r.isNpc));
-   Log(db);
-  }
  }
 
  if (!Living(bestGo)) {
@@ -640,7 +651,7 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
    std::snprintf(buf, sizeof(buf), "目標超出範圍（最近 %.1fm > 10.0m）", nearestOutDist);
    clearAim(buf);
   } else {
-   clearAim("範圍內無目標 · 請將鏡頭對準角色");
+   clearAim("範圍內無女性目標 · 請將鏡頭對準女角或女NPC");
   }
   return false;
  }

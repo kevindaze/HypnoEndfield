@@ -904,13 +904,16 @@ void RenderPicker(int originX, int originY, int clientW, int clientH) {
   count = int(pickerTargets.size());
  }
  const int rows = std::max(1, (count + cols - 1) / cols);
+ const int npcShown = isPos ? 0 : std::min(6, int(snapshot.nearbyFemaleNpcs.size()));
+ const int npcRows = isPos ? 0 : (npcShown > 0 ? (npcShown + 1) / 2 : 0);
+ const float npcSectionH = isPos ? 0.f : (npcShown > 0 ? (26.f + npcRows * 26.f + std::max(0, npcRows - 1) * 4.f + 8.f) : 0.f);
  const float pad = 12.f;
  const float headerH = 34.f;
  const float cellH = isPos ? 30.f : 28.f;
  const float gap = 5.f;
  const float footerH = isPos ? 28.f : 38.f;
  const int w = isPos ? 404 : 416;
- const int h = int(std::ceil(pad + headerH + 6.f + rows * cellH + std::max(0, rows - 1) * gap + 10.f + footerH + pad));
+ const int h = int(std::ceil(pad + headerH + 6.f + rows * cellH + std::max(0, rows - 1) * gap + npcSectionH + 10.f + footerH + pad));
 
  if (!sf.Ensure(w, h)) return;
  sf.Clear();
@@ -973,7 +976,27 @@ void RenderPicker(int originX, int originY, int clientW, int clientH) {
    const std::wstring lbl = EaiLanguage::Translate(Wide(CharacterNames::Name(id)));
    DrawButton(g, sf, cx, cy, cellW, cellH, act ? (L"● " + lbl) : lbl, CmdPickTarget, i, false, act, false, 11.5f, false, 6.f);
   }
-  const float fy = gridTop + rows * (cellH + gap) + 6.f;
+  float fy = gridTop + rows * (cellH + gap) + 6.f;
+  if (npcShown > 0) {
+   FillRound(g, pad, fy, gridW, 1.f, 0.f, kBorderSoft);
+   fy += 6.f;
+   DrawStr(g, L"附近女性 NPC 名單（" + std::to_wstring(snapshot.nearbyFemaleNpcs.size()) + L"）· 已過濾男性／物件",
+           pad, fy, gridW, 18.f, 10.5f, kCyan, Gdiplus::FontStyleBold);
+   fy += 20.f;
+   const float nw = (gridW - 6.f) * 0.5f;
+   for (int ni = 0; ni < npcShown; ++ni) {
+    const auto& npc = snapshot.nearbyFemaleNpcs[ni];
+    const int nc = ni % 2, nr = ni / 2;
+    const float nx = pad + nc * (nw + 6.f);
+    const float ny = fy + nr * 30.f;
+    const Gdiplus::Color nRim = npc.inReticle ? kCyan : kBorderSoft;
+    FillRound(g, nx, ny, nw, 24.f, 5.f, npc.inReticle ? C(235, 30, 58, 76) : C(215, 34, 24, 42), &nRim, 1.f);
+    wchar_t nbuf[96]{};
+    swprintf_s(nbuf, L"%s%s (%.1fm)", npc.inReticle ? L"◎ " : L"", Wide(npc.name).c_str(), npc.distanceM);
+    DrawStr(g, nbuf, nx + 7.f, ny, nw - 14.f, 24.f, 10.5f, npc.inReticle ? C(255, 210, 246, 255) : kTextMuted);
+   }
+   fy += npcRows * 30.f + 4.f;
+  }
   DrawButton(g, sf, pad, fy, gridW, 28.f, L"移除已召喚女角", CmdRemoveSpawned, 0, false, false, false, 11.5f, false, 6.f);
  }
 
