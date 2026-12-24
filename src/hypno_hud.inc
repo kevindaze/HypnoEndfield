@@ -67,6 +67,9 @@ enum HudCmd {
  CmdFpResetLook,
  CmdFpSlider,
  CmdSetWeakPoint,
+ CmdToggleFollow,
+ CmdSpawnFemaleMenu,
+ CmdRemoveSpawned,
 };
 
 struct Hit {
@@ -345,6 +348,24 @@ std::wstring TargetLabel() {
  return EaiLanguage::Translate(Wide(CharacterNames::Name(snapshot.draftTarget)));
 }
 
+int FemaleCount() {
+ int n = 0;
+ for (const auto& op : snapshot.operatorRoster) {
+  if (!op.male && op.enabled) ++n;
+ }
+ return n > 0 ? n : int(snapshot.targets.size());
+}
+
+std::wstring StatusLineText() {
+ if (snapshot.hypnoFollowEnabled && !snapshot.hypnoInScene && !snapshot.hypnoFollowStatus.empty()) {
+  return L"跟我來：" + Wide(snapshot.hypnoFollowStatus);
+ }
+ if (!snapshot.spawnCharacterStatus.empty() && snapshot.hypnoStatus.rfind("正在召喚", 0) == 0) {
+  return Wide(snapshot.spawnCharacterStatus);
+ }
+ return Wide(snapshot.hypnoStatus);
+}
+
 std::wstring ActiveModeName() {
  static const wchar_t* kModes[]{L"常識改變", L"睡眠", L"戀人", L"癡女化", L"時間停止", L"記憶消除", L"認識阻害", L"透視"};
  return kModes[std::clamp(snapshot.hypnoMode, 0, 7)];
@@ -466,13 +487,13 @@ void RenderLeft(int originX, int originY, int clientH) {
  const float meterClimax = std::clamp(snapshot.expressionClimax * 100.f, 0.f, 100.f);
 
  if (!inter) {
-  h = inH ? 128 : 66;
+  h = inH ? 134 : (snapshot.hypnoFollowEnabled ? 84 : 66);
  } else if (inH) {
   h = touchMenuOpen ? 484 : 412;
  } else if (!hypnotized) {
-  h = 204;
+  h = 224;
  } else {
-  h = touchMenuOpen ? 378 : 306;
+  h = touchMenuOpen ? 396 : 328;
  }
  h = std::min(h, std::max(140, clientH - 86));
 
@@ -501,23 +522,34 @@ void RenderLeft(int originX, int originY, int clientH) {
     ? L"第一人稱 · 左/右拖轉頭 · 滾輪FOV · 雙擊中鍵重置"
     : L"左拖旋轉 · 中拖平移 · 雙擊中鍵重置 · 滾輪縮放";
    DrawStr(g, camHint, 10.f, y, float(w - 20), 22.f, 10.5f, kTextMuted, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+  } else if (snapshot.hypnoFollowEnabled) {
+   FillRound(g, 4.f, y, float(w - 8), 22.f, 6.f, C(196, 28, 18, 36), &kPink, 1.f);
+   DrawStr(g, L"● 跟我來 · " + Wide(snapshot.hypnoFollowStatus), 10.f, y, float(w - 20), 22.f, 10.5f, C(255, 255, 214, 236), Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
   }
  } else if (!inH) {
   // Post-hypnosis / Conversation state (tutorial_3.png!)
   const float cardH = float(h) - y - 4.f;
   FillRound(g, 4.f, y, float(w - 8), cardH, 10.f, kBgPanelAlt, &kBorderSoft, 1.f);
   float cy = y + 10.f;
+  const float half = (float(w - 28) - 8.f) * 0.5f;
+  const std::wstring spawnLbl = L"召喚女角(" + std::to_wstring(FemaleCount()) + L") ▾";
+  const std::wstring followLbl = snapshot.hypnoFollowEnabled ? L"● 跟我來:開" : L"○ 跟我來";
   if (!hypnotized) {
-   DrawStr(g, L"先用右側手機催眠，或開啟自由解鎖", 16.f, cy, float(w - 32), 24.f, 12.f, kTextMuted,
+   DrawStr(g, L"先召喚女角並用手機催眠，或自由解鎖", 16.f, cy, float(w - 32), 24.f, 12.f, kTextMuted,
            Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
    cy += 28.f;
    DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"舉起右手催眠手機", CmdTogglePhone, 1, true, false, false, 14.f);
-   cy += 46.f;
-   DrawButton(g, sf, 14.f, cy, float(w - 28), 32.f, L"○ 自由解鎖（跳過催眠直接做愛）", CmdToggleFreeUnlock, 0, false, false, false, 12.f);
+   cy += 44.f;
+   DrawButton(g, sf, 14.f, cy, half, 30.f, spawnLbl, CmdSpawnFemaleMenu, 0, false, false, false, 11.5f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, followLbl, CmdToggleFollow, 0, false, snapshot.hypnoFollowEnabled, false, 11.5f);
+   cy += 36.f;
+   DrawButton(g, sf, 14.f, cy, float(w - 28), 30.f, L"○ 自由解鎖（跳過催眠直接做愛）", CmdToggleFreeUnlock, 0, false, false, false, 12.f);
   } else {
    DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 14.5f);
    cy += 44.f;
-   const float half = (float(w - 28) - 8.f) * 0.5f;
+   DrawButton(g, sf, 14.f, cy, half, 30.f, followLbl, CmdToggleFollow, 0, false, snapshot.hypnoFollowEnabled, false, 12.f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, spawnLbl, CmdSpawnFemaleMenu, 0, false, false, false, 11.5f);
+   cy += 36.f;
    DrawButton(g, sf, 14.f, cy, half, 32.f, touchMenuOpen ? L"觸摸 ▴" : L"觸摸 ▾", CmdToggleTouchMenu, 0, false, touchMenuOpen, false, 12.5f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 32.f, L"低聲耳語", CmdWhisper, 0, false, false, false, 12.5f);
    cy += 38.f;
@@ -547,7 +579,7 @@ void RenderLeft(int originX, int originY, int clientH) {
     CmdSetWeakPoint, 0, false, false, false, 11.f, false, 6.f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 26.f, snapshot.breastEnabled ? L"● 胸晃:開" : L"○ 胸晃:關", CmdToggleBreast, 0, false, snapshot.breastEnabled, false, 11.f, false, 6.f);
    cy += 30.f;
-   DrawStr(g, Wide(snapshot.hypnoStatus), 14.f, cy, float(w - 28), 20.f, 10.5f, kTextDim);
+   DrawStr(g, StatusLineText(), 14.f, cy, float(w - 28), 20.f, 10.5f, kTextDim);
   }
  } else {
   // Active H-scene panel (exact layout from h_1.png!)
@@ -882,19 +914,33 @@ void ApplySliderAt(int x) {
  }
 }
 
-void OpenTargetMenu(HWND anchor, RECT rc) {
+void OpenTargetMenu(HWND anchor, RECT rc, bool anchorBottom = false) {
  HMENU menu = CreatePopupMenu();
  if (!menu) return;
- for (size_t i = 0; i < snapshot.targets.size(); ++i) {
-  auto lbl = EaiLanguage::Translate(Wide(CharacterNames::Name(snapshot.targets[i])));
-  AppendMenuW(menu, MF_STRING | (snapshot.targets[i] == snapshot.draftTarget ? MF_CHECKED : 0), i + 1, lbl.c_str());
+ std::vector<std::string> females;
+ for (const auto& op : snapshot.operatorRoster) {
+  if (!op.male && op.enabled) females.push_back(op.id);
  }
- POINT pt{rc.left, rc.bottom + 2};
+ if (females.empty()) females = snapshot.targets;
+ for (size_t i = 0; i < females.size(); ++i) {
+  auto lbl = EaiLanguage::Translate(Wide(CharacterNames::Name(females[i])));
+  UINT flags = MF_STRING | (females[i] == snapshot.draftTarget ? MF_CHECKED : 0);
+  if (i == 14) flags |= MF_MENUBARBREAK;
+  AppendMenuW(menu, flags, i + 1, lbl.c_str());
+ }
+ if (!females.empty()) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+ constexpr UINT kRemoveId = 9001;
+ AppendMenuW(menu, MF_STRING, kRemoveId, L"移除已召喚女角");
+ POINT pt{rc.left, anchorBottom ? (rc.top - 2) : (rc.bottom + 2)};
  ClientToScreen(anchor, &pt);
- auto pick = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, anchor, nullptr);
+ const UINT align = anchorBottom ? TPM_BOTTOMALIGN : TPM_TOPALIGN;
+ auto pick = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | align, pt.x, pt.y, anchor, nullptr);
  DestroyMenu(menu);
- if (pick && pick <= snapshot.targets.size() && execute) {
-  execute({Action::DraftTarget, 0, 0, snapshot.targets[pick - 1]});
+ if (!execute) return;
+ if (pick == kRemoveId) {
+  execute({Action::RemoveSpawnedCharacter});
+ } else if (pick && pick <= females.size()) {
+  execute({Action::HypnoSpawnFemale, 0, 0, females[pick - 1]});
  }
 }
 
@@ -923,7 +969,10 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   return;
  }
  switch (hit.cmd) {
-  case CmdTargetMenu: OpenTargetMenu(hwnd, hit.rc); break;
+  case CmdTargetMenu: OpenTargetMenu(hwnd, hit.rc, false); break;
+  case CmdSpawnFemaleMenu: OpenTargetMenu(hwnd, hit.rc, true); break;
+  case CmdToggleFollow: execute({Action::HypnoFollowToggle}); break;
+  case CmdRemoveSpawned: execute({Action::RemoveSpawnedCharacter}); break;
   case CmdLanguageMenu: ChooseLanguage(hwnd); break;
   case CmdToggleFp: execute({Action::FirstPersonToggle}); break;
   case CmdToggleHead: execute({Action::ControlledVisibility, -1}); break;

@@ -93,7 +93,7 @@ void PumpCameraUi(bool extraHide=false){
  int newlyHidden=0;std::string sampleNames;
  for(int i=0;i<count;++i){void* indexArgs[]{&i};auto canvas=Call(Item,array,indexArgs);if(!Living(canvas))continue;
  auto found=std::find_if(freeCamera.hiddenCanvases.begin(),freeCamera.hiddenCanvases.end(),[&](auto& item){return item.canvas==canvas;});
- if(found==freeCamera.hiddenCanvases.end()){bool enabled=false;if(!Value(UiEnabled,canvas,enabled))continue;auto pinned=freeCamera.uiPins->Keep(canvas);if(!pinned)continue;freeCamera.hiddenCanvases.push_back({pinned,enabled});if(enabled){++newlyHidden;if(sampleNames.size()<220)sampleNames+=(sampleNames.empty()?"":",")+ObjectName(canvas);}}
+ if(found==freeCamera.hiddenCanvases.end()){const std::string cname=ObjectName(canvas);if(cname=="LoadingPanel")continue;bool enabled=false;if(!Value(UiEnabled,canvas,enabled))continue;auto pinned=freeCamera.uiPins->Keep(canvas);if(!pinned)continue;freeCamera.hiddenCanvases.push_back({pinned,enabled});if(enabled){++newlyHidden;if(sampleNames.size()<220)sampleNames+=(sampleNames.empty()?"":",")+cname;}}
  WriteValue(SetUiEnabled,canvas,false);
  }
  if(newlyHidden>0){Log("[GameUiHide] found="+std::to_string(count)+" newly_hidden="+std::to_string(newlyHidden)+" total_tracked="+std::to_string(freeCamera.hiddenCanvases.size())+" sample="+sampleNames);}
