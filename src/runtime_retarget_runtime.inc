@@ -283,6 +283,31 @@ bool CaptureLiveBindSnapshot(void* modelGo,void* rootTransform,const std::string
    lp=pit->second;
    if(auto rit=heldRotations.find(catalog[i].bone);rit!=heldRotations.end()){lq=rit->second;hasLocal=true;}
    else if(Rotation(catalog[i].bone,lq))hasLocal=true;
+  }else if(boneNames[i]=="Bip001"){
+   // Unheld Bip001 is animated directly by the clip track (never idle pose).
+   // Reading live LocalPosition/Rotation from an idle frame poisons pelvisBindLocal
+   // and targetParentRot with 4-8 cm sideways drift and random tilt.
+   int pelvisChild=-1;
+   for(size_t c=0;c<catalog.size();++c){
+    if(parentIdx[c]==int(i)&&weighted[c]&&boneNames[c]=="Bip001_Pelvis"){pelvisChild=int(c);break;}
+   }
+   PoseMath::Vector3 pelLp{};
+   if(pelvisChild>=0&&Value(LocalPosition,catalog[size_t(pelvisChild)].bone,pelLp)&&
+      std::sqrt(pelLp.x*pelLp.x+pelLp.y*pelLp.y+pelLp.z*pelLp.z)<0.01f){
+    Mat4 pRotMat=IdentityMat4();
+    if(parentIdx[i]>=0&&resolved[size_t(parentIdx[i])]){
+     pRotMat=bindMats[size_t(parentIdx[i])];
+     pRotMat.At(0,3)=0.f;pRotMat.At(1,3)=0.f;pRotMat.At(2,3)=0.f;
+    }
+    const Mat4 bipRot=MulMat4(pRotMat,MakeTransformMat4({0,0,0},{-0.5f,0.5f,0.5f,0.5f}));
+    Mat4 clean=bipRot;
+    const auto pelPos=Mat4Position(bindMats[size_t(pelvisChild)]);
+    clean.At(0,3)=pelPos.x;clean.At(1,3)=pelPos.y;clean.At(2,3)=pelPos.z;
+    bindMats[i]=clean;
+    resolved[i]=true;
+    continue;
+   }
+   if(Value(LocalPosition,catalog[i].bone,lp)&&Rotation(catalog[i].bone,lq))hasLocal=true;
   }else if(Value(LocalPosition,catalog[i].bone,lp)&&Rotation(catalog[i].bone,lq)){
    hasLocal=true;
   }
@@ -399,7 +424,11 @@ bool CaptureLiveBindSnapshot(void* modelGo,void* rootTransform,const std::string
     !existing->second.modelRotations.contains("Bip001_Spine1")||
     !existing->second.modelRotations.contains("Bip001_Spine2"));
   const bool hasCore=out.modelRotations.contains("Bip001_Spine2");
+  const bool poisonedPelvis=existing!=characterBindSnapshots.end()&&
+   Handshake::Length(existing->second.pelvisBindLocal)>0.005f&&
+   Handshake::Length(out.pelvisBindLocal)<=0.005f;
   if(existing==characterBindSnapshots.end()||
+     poisonedPelvis||
      (missingCore&&hasCore)||
      (!existing->second.hasFootSole&&out.hasFootSole)||
      existing->second.modelRotations.size()>115){

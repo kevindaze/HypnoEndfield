@@ -762,10 +762,24 @@ bool BeginPose(Mode mode=Mode::HeadTest){
       const auto& track=actorClip->tracks[bone.track];
       void* parentPtr=Call(Parent,bone.bone);
       std::string dstParentName=(parentPtr&&parentPtr!=root)?ObjectName(parentPtr):std::string{};
-      bone.retargetRot=RuntimeRetarget::ComputeBoneCorrection(*sourceBind,liveBind,track.bone,dstParentName);
+      // When the clip drives Bip001 directly, Bip001_Pelvis's runtime parent is the
+      // clip's Bip001 keyframe (sourceBind), never a live idle Bip001 orientation.
+      const bool parentTracked=dstParentName=="Bip001"&&std::any_of(
+       actorClip->tracks.begin(),actorClip->tracks.end(),
+       [&](const auto& tr){return tr.actor==actor&&tr.bone=="Bip001";});
+      RuntimeRetarget::BindSnapshot effDst=liveBind;
+      if(parentTracked){
+       if(auto srcP=sourceBind->modelRotations.find("Bip001");srcP!=sourceBind->modelRotations.end()){
+        effDst.modelRotations["Bip001"]=srcP->second;
+       }
+       if(track.bone=="Bip001_Pelvis"&&Handshake::Length(liveBind.pelvisBindLocal)<=0.005f){
+        effDst.pelvisBindLocal=sourceBind->pelvisBindLocal;
+       }
+      }
+      bone.retargetRot=RuntimeRetarget::ComputeBoneCorrection(*sourceBind,effDst,track.bone,dstParentName);
       if(bone.retargetRot.active)++retargetedBones;
       if(track.bone=="Bip001_Pelvis"&&!track.keys.empty()&&track.keys.front().position){
-       bone.retargetPos=RuntimeRetarget::ComputePelvisCorrection(*sourceBind,liveBind,dstParentName);
+       bone.retargetPos=RuntimeRetarget::ComputePelvisCorrection(*sourceBind,effDst,dstParentName);
        pelvisScaled=bone.retargetPos.active;
       }
      }
