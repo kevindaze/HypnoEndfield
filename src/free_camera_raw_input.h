@@ -13,7 +13,7 @@ namespace FreeCameraInput {
 inline std::atomic_bool blocked{false},enabled{false},fpActive{false},orbitActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
 inline std::atomic_bool noNumpadMode{false},inBuildingMode{false},textInputFocused{false};
 inline std::atomic<int> alpha0KeyCode{48},alpha9KeyCode{57};
-inline std::atomic<int> hotkey{VK_F9},toggleRequests{0},mouseX{0},mouseY{0};
+inline std::atomic<int> hotkey{VK_F9},toggleRequests{0},panelToggleRequests{0},lastPanelToggleVk{0},mouseX{0},mouseY{0};
 inline std::atomic<int> orbitDx{0},orbitDy{0},orbitWheel{0},orbitMidDblClicks{0};
 inline std::atomic<ULONGLONG> lastMidDownAt{0};
 inline bool NoNumpadActive(){return noNumpadMode.load()&&!inBuildingMode.load()&&!textInputFocused.load();}
@@ -33,7 +33,38 @@ inline std::mutex shortcutMutex;
 inline bool shortcutDown=false;
 inline int shortcutKey=0;
 inline ULONGLONG shortcutRawAt=0,unpairedPollPress=0;
+inline std::mutex panelToggleMutex;
+inline bool panelKeyDown[4]{false,false,false,false};
+inline ULONGLONG panelKeyRawAt[4]{},panelKeyPollAt[4]{};
 inline constexpr ULONGLONG ShortcutDeliveryWindow=45;
+
+inline int PanelToggleSlot(int vk){
+ if(vk==VK_F1)return 0;
+ if(vk==VK_NUMPAD0)return 1;
+ if(vk==VK_INSERT)return 2;
+ if(vk=='0'&&NoNumpadActive())return 3;
+ return -1;
+}
+
+inline void ObservePanelToggle(int vk,bool down,bool focused,ULONGLONG now,bool raw){
+ const int slot=PanelToggleSlot(vk);
+ if(slot<0)return;
+ std::lock_guard lock(panelToggleMutex);
+ const auto recent=[&](ULONGLONG at){return at&&(now<at||now-at<ShortcutDeliveryWindow);};
+ if(!raw&&recent(panelKeyRawAt[slot]))return;
+ bool duplicate=false;
+ if(raw){
+  panelKeyRawAt[slot]=now;
+  duplicate=down&&recent(panelKeyPollAt[slot]);
+  panelKeyPollAt[slot]=0;
+ }
+ if(down&&!panelKeyDown[slot]&&focused&&!duplicate){
+  lastPanelToggleVk=vk;
+  ++panelToggleRequests;
+  if(!raw)panelKeyPollAt[slot]=now;
+ }
+ panelKeyDown[slot]=down;
+}
 
 inline void ObserveShortcut(int key,bool down,bool own,ULONGLONG now,bool raw){
  std::lock_guard lock(shortcutMutex);
@@ -90,6 +121,7 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   ++keyboardPackets;
   const bool isShortcut=vk==hotkey.load();
   if(isShortcut)ObserveShortcut(vk,down,own,now,true);
+  if(PanelToggleSlot(vk)>=0)ObservePanelToggle(vk,down,Focused(),now,true);
   const bool suppressTopDigit=NoNumpadActive()&&IsTopRowDigitVk(vk)&&(own||InteractionPanel::Editing());
   if(suppress||suppressTopDigit||(isShortcut&&own&&(toggleHeld||toggleRequests.load()>0))){key.Flags|=RI_KEY_BREAK;key.Message=key.Message==WM_SYSKEYDOWN||key.Message==WM_SYSKEYUP?WM_SYSKEYUP:WM_KEYUP;++filteredPackets;}
   return true;
@@ -146,6 +178,11 @@ template<class Read> inline void Poll(Read read,bool own,ULONGLONG now){
  for(int key=1;key<256;++key){bool down=(read(key)&0x8000)!=0;auto at=rawAt[key].load();keys[key]=at&&now-at<250?rawKeys[key].load():down;}
  const int key=hotkey.load();
  ObserveShortcut(key,(read(key)&0x8000)!=0,own,now,false);
+ const bool focusedNow=Focused();
+ ObservePanelToggle(VK_F1,(read(VK_F1)&0x8000)!=0,focusedNow,now,false);
+ ObservePanelToggle(VK_NUMPAD0,(read(VK_NUMPAD0)&0x8000)!=0,focusedNow,now,false);
+ ObservePanelToggle(VK_INSERT,(read(VK_INSERT)&0x8000)!=0,focusedNow,now,false);
+ if(NoNumpadActive())ObservePanelToggle('0',(read('0')&0x8000)!=0,focusedNow,now,false);
  bool escape=keys[VK_ESCAPE].load();if(escape&&!escapeHeld.exchange(escape)&&enabled&&own)escapeRequested=true;else escapeHeld=escape;
 }
 inline DWORD WINAPI Run(void*){

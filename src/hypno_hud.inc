@@ -851,16 +851,36 @@ void HideAll() {
 }
 
 void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
- if (!hypnoGameUi || vrPanelOpen.load() || closing || fileDialogOpen || popupMenuOpen ||
-     !visible || !owner || foregroundPid != GetCurrentProcessId() || IsIconic(owner)) {
+ static std::string lastHiddenReason;
+ static bool loggedVisible = false;
+ auto noteHide = [&](const char* reason) {
+  if (lastHiddenReason != reason) {
+   lastHiddenReason = reason;
+   HudLog(std::string("[HypnoHud] Hidden reason=") + reason);
+  }
   HideAll();
-  return;
- }
+ };
+ if (!hypnoGameUi) { noteHide("hypnoGameUi_off"); return; }
+ if (vrPanelOpen.load()) { noteHide("vr_open"); return; }
+ if (closing) { noteHide("closing"); return; }
+ if (fileDialogOpen) { noteHide("file_dialog"); return; }
+ if (popupMenuOpen) { noteHide("popup_menu"); return; }
+ if (!visible) { noteHide("not_visible"); return; }
+ if (!owner) { noteHide("no_owner"); return; }
+ if (foregroundPid != GetCurrentProcessId()) { noteHide("not_foreground_pid"); return; }
+ if (IsIconic(owner)) { noteHide("owner_iconic"); return; }
  RECT client{};
  POINT origin{};
  if (!GetClientRect(owner, &client) || !ClientToScreen(owner, &origin) || client.right < 200 || client.bottom < 160) {
-  HideAll();
+  noteHide("tiny_or_invalid_client");
   return;
+ }
+ if (!loggedVisible || !lastHiddenReason.empty()) {
+  loggedVisible = true;
+  lastHiddenReason.clear();
+  HudLog("[HypnoHud] Visible owner=" + std::to_string(reinterpret_cast<uintptr_t>(owner)) +
+         " client=" + std::to_string(client.right) + "x" + std::to_string(client.bottom) +
+         " editing=" + std::to_string(editing.load()));
  }
  ShowWindow(mainPanel, SW_HIDE);
  SetWindowLongPtrW(topWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
@@ -1159,9 +1179,10 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
 }
 
 void Init() {
+ Gdiplus::Status gdiStatus = Gdiplus::Ok;
  if (!gdiToken) {
   Gdiplus::GdiplusStartupInput input;
-  Gdiplus::GdiplusStartup(&gdiToken, &input, nullptr);
+  gdiStatus = Gdiplus::GdiplusStartup(&gdiToken, &input, nullptr);
  }
  if (!classRegistered) {
   WNDCLASSEXW cls{sizeof(cls)};
@@ -1176,6 +1197,11 @@ void Init() {
  if (!topWnd) topWnd = CreateWindowExW(ex, kClassName, L"HypnoTopHud", WS_POPUP, 0, 0, 640, 64, nullptr, nullptr, instance, nullptr);
  if (!leftWnd) leftWnd = CreateWindowExW(ex, kClassName, L"HypnoLeftHud", WS_POPUP, 0, 0, 324, 128, nullptr, nullptr, instance, nullptr);
  if (!phoneWnd) phoneWnd = CreateWindowExW(ex, kClassName, L"HypnoPhoneHud", WS_POPUP, 0, 0, 228, 78, nullptr, nullptr, instance, nullptr);
+ HudLog("[HypnoHud] Init gdi=" + std::to_string(int(gdiStatus)) +
+        " top=" + std::to_string(reinterpret_cast<uintptr_t>(topWnd)) +
+        " left=" + std::to_string(reinterpret_cast<uintptr_t>(leftWnd)) +
+        " phone=" + std::to_string(reinterpret_cast<uintptr_t>(phoneWnd)) +
+        " err=" + std::to_string(GetLastError()));
 }
 
 void Shutdown() {

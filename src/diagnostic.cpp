@@ -1413,6 +1413,11 @@ void EnsureAttachmentCatalog();
 #include "first_person_runtime.inc"
 #include "hypno_follow_runtime.inc"
 #include "group_playback.inc"
+void DetourHeartbeat(bool hasMain){
+ static bool logged=false;
+ if(!logged){logged=true;Log(std::string("[Detour] TailLateTick alive main=")+(hasMain?"1":"0"));}
+}
+void PanelLogMessage(const char* msg){if(msg&&*msg)Log(msg);}
 void __fastcall Detour(void* instance,float dt,void* method){
  if(next)next(instance,dt,method);
  if(!active.load())return;
@@ -1420,6 +1425,7 @@ void __fastcall Detour(void* instance,float dt,void* method){
  if(!active.load())return;
  if(!unityThread)unityThread=GetCurrentThreadId();
  if(unityThread!=GetCurrentThreadId()){Log("Unexpected callback thread; Unity work skipped");return;}
+ DetourHeartbeat(Call(Main)!=nullptr);
  DetectAdministrator();
  PumpRoleSelection();
  PumpCalibrationPreview();
@@ -1530,6 +1536,7 @@ BE_Result BE_CALL Initialize(const BE_ThirdPartyHostV1* provided,const char* con
   cameraDither.requested=true;
   PumpCameraDither();
   FreeCameraInput::Start();
+  InteractionPanel::SetLogCallback(&PanelLogMessage);
   InteractionPanel::SetClothPullInputCallback(&ClothPullHandleOverlayInput);
   if(!InteractionPanel::Start(PanelRead,PanelExecute))Log("Interaction overlay unavailable; use module web UI");
   if(!output)Log("Persistent log unavailable; Host retains only its recent diagnostic messages");
@@ -2794,6 +2801,7 @@ void BE_CALL Shutdown(){
   ClothPullOnSceneReset(false);
   ClothPullResetInteraction(true,true);
   InteractionPanel::SetClothPullInputCallback(nullptr);
+  InteractionPanel::SetLogCallback(nullptr);
   ClearBoneGizmoCache();
   delete liveExternalMesh;liveExternalMesh=nullptr;CancelFbxImport();freeCamera.request=0;if(freeCamera.enabled){restored.wait_for(lock,std::chrono::milliseconds(300),[]{return !freeCamera.enabled;});if(freeCamera.enabled){freeCamera.enabled=false;freeCamera.pins.reset();freeCamera.status="自由相機已關閉";}}
   if(spawnedCharacter.object){spawnedCharacter.request=2;restored.wait_for(lock,std::chrono::milliseconds(300),[]{return !spawnedCharacter.object;});if(spawnedCharacter.object){Log("Spawn shutdown: no Unity tick; visual will be removed when scene unloads");spawnedCharacter.pins.reset();spawnedCharacter.object=nullptr;}}

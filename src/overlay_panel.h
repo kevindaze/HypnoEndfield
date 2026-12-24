@@ -35,9 +35,9 @@ inline bool MouseCancelsPose(bool mouseDown,bool overPanel){return mouseDown&&!o
 inline bool ToggleOpen(bool down,bool focused,bool& previous,bool& open){bool edge=down&&!previous;previous=down;if(edge&&focused){open=!open;return true;}return false;}
 inline bool PreviewReady(bool focused,bool editing,bool mouseDown,bool calibration=false){return (focused||calibration)&&(!editing||calibration)&&(!focused||!mouseDown);}
 inline bool GameInputAllowed(bool focused,bool editing){return focused&&!editing;}
-using Read=Snapshot(*)();using Execute=void(*)(Command);using ClothPullInputCallback=void(*)(int,int,int,float,float);
+using Read=Snapshot(*)();using Execute=void(*)(Command);using ClothPullInputCallback=void(*)(int,int,int,float,float);using LogCallback=void(*)(const char*);
 #ifdef INTERACTION_NO_OVERLAY
-inline bool RequestPairPicker(bool,const std::string& ={},bool=false){return false;}inline bool RequestBlenderPicker(){return false;}inline bool RequestAnimationSavePicker(bool main=false){return false;}inline bool RequestFbxPicker(bool main=false){return false;}inline bool Start(Read,Execute){return false;}inline void Stop(){}inline void Show(bool){}inline bool MouseOver(){return false;}inline bool Editing(){return false;}inline bool IsHypnoGameUi(){return false;}
+inline bool RequestPairPicker(bool,const std::string& ={},bool=false){return false;}inline bool RequestBlenderPicker(){return false;}inline bool RequestAnimationSavePicker(bool main=false){return false;}inline bool RequestFbxPicker(bool main=false){return false;}inline bool Start(Read,Execute){return false;}inline void Stop(){}inline void Show(bool){}inline bool MouseOver(){return false;}inline bool Editing(){return false;}inline bool IsHypnoGameUi(){return false;}inline void SetLogCallback(LogCallback){}
 inline void SetVrPanelOpen(bool){}inline bool CopyVrPanelBgra(std::vector<uint8_t>&,int&,int&){return false;}inline void InjectVrPointer(float,float,bool,int){}
 inline void UpdateLiquidOverlay(const std::vector<EjaculationLiquid::ProjectedStrand>&,const std::vector<EjaculationLiquid::ProjectedDrop>&){}
 inline void ReadBonePreviewFocus(bool& adjustMode,std::string& key,int& field){adjustMode=false;key.clear();field=-1;}
@@ -49,7 +49,7 @@ inline void SetClothPullInputCallback(ClothPullInputCallback){}
 inline void UpdateClothPullOverlay(const ClothPull::OverlayFrame&){}
 inline void ClearClothPullOverlay(){}
 #else
-bool RequestPairPicker(bool save,const std::string& selectedIds={},bool filtered=false);bool RequestBlenderPicker();bool RequestAnimationSavePicker(bool main=false);bool RequestFbxPicker(bool main=false);bool Start(Read,Execute);void Stop();void Show(bool);bool MouseOver();bool Editing();bool IsHypnoGameUi();
+bool RequestPairPicker(bool save,const std::string& selectedIds={},bool filtered=false);bool RequestBlenderPicker();bool RequestAnimationSavePicker(bool main=false);bool RequestFbxPicker(bool main=false);bool Start(Read,Execute);void Stop();void Show(bool);bool MouseOver();bool Editing();bool IsHypnoGameUi();void SetLogCallback(LogCallback cb);
 void SetVrPanelOpen(bool open);bool CopyVrPanelBgra(std::vector<uint8_t>& outPixels,int& outWidth,int& outHeight);void InjectVrPointer(float u,float v,bool triggerDown,int wheelDelta);
 void UpdateLiquidOverlay(const std::vector<EjaculationLiquid::ProjectedStrand>& strands,const std::vector<EjaculationLiquid::ProjectedDrop>& drops);
 void ReadBonePreviewFocus(bool& outAdjustMode,std::string& outBoneKey,int& outField);
