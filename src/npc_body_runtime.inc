@@ -351,7 +351,18 @@ inline std::string CleanNpcDisplayName(const std::string& raw) {
  if (s.size() > 28) s.resize(28);
  return s;
 }
+inline bool IsFxOrPropName(const std::string& lower) {
+ static const char* kBad[]{
+  "p_fx", "fx_", "_fx", "vfx", "eff_", "ptc_", "particle", "decal",
+  "shadow", "weapon", "bullet", "proj_", "hit_", "canvas", "camera",
+  "grass", "tree", "bush", "rock", "cloud", "water", "sky", "fog",
+  "light", "probe", "volume", "ui_", "headlabel"
+ };
+ for (const char* b : kBad) if (lower.find(b) != std::string::npos) return true;
+ return false;
+}
 inline bool LooksLikeCharacterName(const std::string& lower) {
+ if (IsFxOrPropName(lower)) return false;
  static const char* kKeys[]{
   "npc", "chr_", "civil", "worker", "girl", "woman", "lady", "man", "male", "female",
   "citizen", "resident", "guard", "staff", "vendor", "merchant", "student", "postmodel",
@@ -362,8 +373,37 @@ inline bool LooksLikeCharacterName(const std::string& lower) {
 }
 } // namespace NpcMat
 
-// Scans squad operators AND Valley IV / street NPCs (both Animator and NPCCPUAnimator/SkinnedMeshRenderer roots)
-// and locks ONLY onto the closest valid character inside the camera reticle cone & range.
+// Returns number of non-shadow active SkinnedMeshRenderers on go, and max bone palette count.
+int CountCharacterSmrs(void* go, int& outMaxBones) {
+ outMaxBones = 0;
+ if (!Living(go) || !skinnedRenderer.type_object) return 0;
+ bool includeInactive = false;
+ void* compArgs[]{skinnedRenderer.type_object, &includeInactive};
+ void* arr = Call(Components, go, compArgs);
+ int cnt = 0, dim = 0;
+ void* lenArgs[]{&dim};
+ if (!arr || !Value(Length, arr, cnt, lenArgs) || cnt <= 0) return 0;
+ int usable = 0;
+ const int lim = std::min(cnt, 48);
+ for (int i = 0; i < lim; ++i) {
+  void* iArgs[]{&i};
+  void* smr = Call(Item, arr, iArgs);
+  if (!Living(smr)) continue;
+  const std::string rn = ObjectName(smr);
+  if (IsShadowProxyRendererName(rn)) continue;
+  bool en = true;
+  Value(RendererGetEnabled, smr, en);
+  if (!en) continue;
+  ++usable;
+  void* boneArr = Call(MeshBones, smr);
+  int bc = 0;
+  if (boneArr && Value(Length, boneArr, bc, lenArgs) && bc > outMaxBones) outMaxBones = bc;
+ }
+ return usable;
+}
+
+// Scans squad operators AND Valley IV / street NPCs (Animator + SkinnedMeshRenderer roots)
+// and locks ONLY onto the closest valid skinned character inside the camera reticle cone & range.
 bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  const ULONGLONG now = GetTickCount64();
  if (!force && hypnoAim.lastScanAt && now >= hypnoAim.lastScanAt && now - hypnoAim.lastScanAt < 140) {
@@ -396,8 +436,8 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  }
 
  constexpr float kMinDist = 0.35f;
- constexpr float kMaxDist = 8.5f;
- constexpr float kReticleRadius = 0.24f;
+ constexpr float kMaxDist = 10.0f;
+ constexpr float kReticleRadius = 0.28f;
  constexpr float kAimCenterX = 0.50f;
  constexpr float kAimCenterY = 0.48f;
 
@@ -418,12 +458,25 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
  bool haveOutDist = false;
  int totalChecked = 0, inConeCount = 0;
 
+ struct DumpRow {
+  float dist = 0.f, cx = 0.f, cy = 0.f;
+  int smrs = 0, maxBones = 0;
+  bool hasBip = false, isNpc = true;
+  std::string name;
+ };
+ const bool wantDump = verboseLog || (!hypnoAim.lastDiagLogAt || now - hypnoAim.lastDiagLogAt >= 2500);
+ std::vector<DumpRow> dumpRows;
+
  auto tryCandidate = [&](void* go, bool isNpc, const std::string& keyOpt, const std::string& nameOpt, bool trustCharacter) {
   if (!Living(go) || alreadySeen(go)) return;
   bool activeHier = true;
   if (Value(GoActiveInHierarchy, go, activeHier) && !activeHier) return;
   seen.push_back(go);
   ++totalChecked;
+
+  const std::string rawName = ObjectName(go);
+  const std::string lower = NpcMat::Lower(rawName);
+  if (!trustCharacter && NpcMat::IsFxOrPropName(lower)) return;
 
   void* tr = Call(GoTransform, go);
   if (!Living(tr)) return;
@@ -433,10 +486,20 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
   PoseMath::Vector3 vp{};
   void* vpArgs[]{&aimPt};
   if (!Value(WorldToViewportPoint, cam, vp, vpArgs) || !PoseMath::Finite(vp)) return;
-  if (vp.z < kMinDist) return;
+  if (vp.z < kMinDist || vp.z > 14.0f) return;
 
   const float cDist = std::hypot(vp.x - kAimCenterX, vp.y - kAimCenterY);
-  const bool inRect = (vp.x >= 0.04f && vp.x <= 0.96f && vp.y >= 0.04f && vp.y <= 0.96f);
+  const bool inRect = (vp.x >= 0.02f && vp.x <= 0.98f && vp.y >= 0.02f && vp.y <= 0.98f);
+
+  // For diagnostic dump of closest visible candidates, inspect SMRs even slightly outside cone
+  if (wantDump && inRect && vp.z <= 12.0f) {
+   int mb = 0;
+   const int sc = CountCharacterSmrs(go, mb);
+   if (sc > 0 || trustCharacter || NpcMat::LooksLikeCharacterName(lower)) {
+    dumpRows.push_back({vp.z, vp.x, vp.y, sc, mb, false, isNpc, rawName});
+   }
+  }
+
   if (!inRect || cDist > kReticleRadius || vp.z > kMaxDist) {
    if (trustCharacter && vp.z < nearestOutDist) {
     nearestOutDist = vp.z;
@@ -445,27 +508,19 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
    return;
   }
 
-  const std::string rawName = ObjectName(go);
-  const std::string lower = NpcMat::Lower(rawName);
-  // Skip obvious shadow proxies / UI / effects
-  if (lower.find("shadow") != std::string::npos || lower.find("weapon") != std::string::npos ||
-      lower.find("effect") != std::string::npos || lower.find("vfx") != std::string::npos ||
-      lower.find("canvas") != std::string::npos || lower.find("camera") != std::string::npos) {
-   return;
-  }
+  // Strictly require real skinned character geometry for any NPC (blocks FX/particles like P_fxbat_endminm_*)!
+  int maxBones = 0;
+  const int smrCount = CountCharacterSmrs(go, maxBones);
+  if (!trustCharacter && smrCount <= 0) return;
 
-  if (!trustCharacter && !NpcMat::LooksLikeCharacterName(lower)) {
-   // Confirm humanoid skeleton only for candidates already inside the reticle cone.
-   int budget = 512;
+  if (!trustCharacter && maxBones < 10 && !NpcMat::LooksLikeCharacterName(lower)) {
+   int budget = 2048;
    void* head = BreastFind(tr, "Bip001_Head", scan, budget);
    if (!Living(head)) {
-    budget = 512;
+    budget = 2048;
     void* pelv = BreastFind(tr, "Bip001_Pelvis", scan, budget);
     if (!Living(pelv)) return;
    }
-  }
-  if (trustCharacter && vp.z < nearestOutDist) {
-   // Already in cone!
   }
 
   ++inConeCount;
@@ -520,13 +575,14 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
   }
  }
 
- // 4. Valley IV / NPCCPUAnimator street NPCs: scan SkinnedMeshRenderer roots (walks up up to 5 hops)
+ // 4. Valley IV / NPCCPUAnimator street NPCs: inspect SkinnedMeshRenderer roots cleanly (max 2 safe hops)
  int smrTotal = 0;
+ int smrExtraChecked = 0;
  if (skinnedRenderer.type_object) {
   void* findArgs[]{skinnedRenderer.type_object};
   void* arr = Call(FindCanvases, nullptr, findArgs);
   if (arr && Value(Length, arr, smrTotal, lenArgs) && smrTotal > 0) {
-   const int lim = std::min(smrTotal, 640);
+   const int lim = std::min(smrTotal, 800);
    for (int i = 0; i < lim; ++i) {
     void* iArgs[]{&i};
     void* smr = Call(Item, arr, iArgs);
@@ -535,39 +591,53 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
     if (IsShadowProxyRendererName(rname)) continue;
     void* go = Call(CompGetGo, smr);
     if (!Living(go)) continue;
-    void* tr = Call(GoTransform, go);
-    if (!Living(tr)) continue;
-    // Walk up briefly to the NPC character root carrying Bip001 or npc/chr_ naming
+    void* curTr = Call(GoTransform, go);
+    if (!Living(curTr)) continue;
+    // Climb at most 2 hops ONLY while parent is not a scene/manager container
     void* pickGo = go;
-    void* curTr = tr;
-    for (int hop = 0; hop < 5; ++hop) {
+    for (int hop = 0; hop < 2; ++hop) {
      void* par = Call(Parent, curTr);
      if (!Living(par)) break;
      void* parGo = Call(CompGetGo, par);
      if (!Living(parGo)) break;
      const std::string pl = NpcMat::Lower(ObjectName(parGo));
-     if (pl.find("root") != std::string::npos && pl.find("npc") == std::string::npos && pl.find("chr_") == std::string::npos) break;
-     if (pl.find("world") != std::string::npos || pl.find("manager") != std::string::npos || pl.find("pool") != std::string::npos) break;
+     if (pl.find("world") != std::string::npos || pl.find("manager") != std::string::npos ||
+         pl.find("pool") != std::string::npos || pl.find("group") != std::string::npos ||
+         pl.find("layer") != std::string::npos || pl.find("container") != std::string::npos ||
+         pl.find("scene") != std::string::npos || pl.find("level") != std::string::npos) break;
      curTr = par;
      pickGo = parGo;
      if (NpcMat::LooksLikeCharacterName(pl)) break;
     }
-    tryCandidate(pickGo, true, {}, {}, false);
+    if (!alreadySeen(pickGo)) {
+     ++smrExtraChecked;
+     tryCandidate(pickGo, true, {}, {}, false);
+    }
    }
   }
  }
 
- if (verboseLog || (!hypnoAim.lastDiagLogAt || now - hypnoAim.lastDiagLogAt >= 2000)) {
+ if (wantDump) {
   hypnoAim.lastDiagLogAt = now;
   Log("[AimScan] anim=" + std::to_string(animCount) + " smr=" + std::to_string(smrTotal) +
-      " checked=" + std::to_string(totalChecked) + " inCone=" + std::to_string(inConeCount) +
+      " smrNew=" + std::to_string(smrExtraChecked) + " checked=" + std::to_string(totalChecked) +
+      " inCone=" + std::to_string(inConeCount) +
       " hit=" + (bestGo ? (bestKey + "@" + std::to_string(bestDist).substr(0, 4) + "m") : std::string("none")));
+  std::sort(dumpRows.begin(), dumpRows.end(), [](const DumpRow& a, const DumpRow& b) { return a.dist < b.dist; });
+  const size_t nDump = std::min<size_t>(dumpRows.size(), 6);
+  for (size_t di = 0; di < nDump; ++di) {
+   const auto& r = dumpRows[di];
+   char db[220]{};
+   std::snprintf(db, sizeof(db), "[AimDump] #%zu '%s' d=%.2fm vp=(%.2f,%.2f) smr=%d bones=%d npc=%d",
+    di, r.name.c_str(), r.dist, r.cx, r.cy, r.smrs, r.maxBones, int(r.isNpc));
+   Log(db);
+  }
  }
 
  if (!Living(bestGo)) {
   if (haveOutDist && nearestOutDist > kMaxDist) {
    char buf[96]{};
-   std::snprintf(buf, sizeof(buf), "目標超出範圍（最近 %.1fm > 8.5m）", nearestOutDist);
+   std::snprintf(buf, sizeof(buf), "目標超出範圍（最近 %.1fm > 10.0m）", nearestOutDist);
    clearAim(buf);
   } else {
    clearAim("範圍內無目標 · 請將鏡頭對準角色");

@@ -1072,7 +1072,7 @@ void RenderAim(int originX, int originY, int clientW, int clientH) {
  g.FillEllipse(&cDot, cx - 2.5f, cy - 2.5f, 5.f, 5.f);
 
  // Bottom-center target lock banner
- const float bw = std::min(float(w - 40), 306.f);
+ const float bw = std::min(float(w - 28), hasAim ? 396.f : 306.f);
  const float bx = (float(w) - bw) * 0.5f;
  const float by = float(h - 48);
  FillRound(g, bx, by, bw, 28.f, 8.f, C(204, 24, 14, 34), &accent, 1.1f);
