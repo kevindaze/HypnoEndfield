@@ -21,6 +21,10 @@ struct NpcBodyState {
  void* npcRoot = nullptr;
  std::string npcName;
  std::vector<void*> hiddenRenderers;
+ std::vector<void*> clothRenderers; // Stage 1: outer uniform/clothes (S_npc_lady_cloth_*)
+ std::vector<void*> bodyRenderers;  // Stage 2: native Endfield base body (S_npc_lady_body_*)
+ int stripStage = 0;                // 0 = fully clothed, 1 = cloth stripped (native skin!), 2 = full nude hw_body
+ int pendingStripStage = -1;
  std::array<NpcBodyBoundBone, EaiNpcBody::kMaxBones> bones{};
  int fallbackParent[EaiNpcBody::kMaxBones]{};
  float bodyScale = 1.0f;
@@ -186,10 +190,46 @@ bool EnsureNpcBodyAssetLoaded() {
 }
 
 void RestoreNpcBodyRenderers() {
+ for (void* smr : npcBody.clothRenderers) {
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, true);
+ }
+ for (void* smr : npcBody.bodyRenderers) {
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, true);
+ }
  for (void* smr : npcBody.hiddenRenderers) {
   if (Living(smr)) WriteValue(RendererSetEnabled, smr, true);
  }
+ npcBody.clothRenderers.clear();
+ npcBody.bodyRenderers.clear();
  npcBody.hiddenRenderers.clear();
+ npcBody.stripStage = 0;
+}
+
+void ApplyNpcStripStage(int stage) {
+ stage = std::clamp(stage, 0, 2);
+ if (!npcBody.active) { npcBody.stripStage = 0; return; }
+ if (npcBody.headMerged && stage >= 2) stage = 0;
+ const bool hideCloth = (stage >= 1);
+ const bool hideBody = (stage >= 2);
+ for (void* smr : npcBody.clothRenderers) {
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !hideCloth);
+ }
+ for (void* smr : npcBody.bodyRenderers) {
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !hideBody);
+ }
+ npcBody.stripStage = stage;
+ if (stage == 0) {
+  EaiLiquidD3D::ClearNpcBodyFrame();
+  npcBody.status = "穿戴完整：" + npcBody.npcName;
+ } else if (stage == 1) {
+  EaiLiquidD3D::ClearNpcBodyFrame();
+  npcBody.status = "已脫外套（原生皮膚）：" + npcBody.npcName;
+ } else {
+  npcBody.status = "全裸素體：" + npcBody.npcName;
+ }
+ Log("[NpcStrip] name=" + npcBody.npcName + " stage=" + std::to_string(stage) +
+     " cloth=" + std::to_string(npcBody.clothRenderers.size()) +
+     " body=" + std::to_string(npcBody.bodyRenderers.size()));
 }
 
 void ClearNpcBodyBinding(bool keepEnabled = true) {
@@ -417,10 +457,23 @@ bool BindNpcBodyGo(void* go) {
  }
 
  if (!npcBody.headMerged) {
+  // Classify outer clothes vs native base body for piece-by-piece HypnoWorker stripping!
   for (void* smr : bodyHide) {
-   if (WriteValue(RendererSetEnabled, smr, false)) npcBody.hiddenRenderers.push_back(smr);
+   const std::string ln = NpcMat::Lower(ObjectName(smr));
+   if (ln.find("cloth") != std::string::npos || ln.find("coat") != std::string::npos ||
+       ln.find("skirt") != std::string::npos || ln.find("jacket") != std::string::npos ||
+       ln.find("dress") != std::string::npos || ln.find("shirt") != std::string::npos) {
+    npcBody.clothRenderers.push_back(smr);
+   } else {
+    npcBody.bodyRenderers.push_back(smr);
+   }
   }
-  npcBody.status = "已套用素體：" + npcBody.npcName + "（藏 " + std::to_string(npcBody.hiddenRenderers.size()) + " 件 / 留頭 " + std::to_string(headKeep.size()) + " 件）";
+  // If no SMR matched cloth keywords, put all into clothRenderers so stage 1 still strips cleanly
+  if (npcBody.clothRenderers.empty() && !npcBody.bodyRenderers.empty()) {
+   npcBody.clothRenderers = std::move(npcBody.bodyRenderers);
+  }
+  // Start FULLY CLOTHED (stage 0)! Never auto-strip on hypnotize or Follow Me.
+  ApplyNpcStripStage(0);
  } else {
   npcBody.status = "頭身合一或無分離身體（" + npcBody.npcName + "，保留原模型）";
  }
@@ -428,7 +481,8 @@ bool BindNpcBodyGo(void* go) {
  npcBody.drawLogged = false;
  Log("[NpcBody] Bound name=" + npcBody.npcName + " bip=" + std::to_string(mappedCount) +
      " scale=" + std::to_string(scale) + " keptHead=" + std::to_string(headKeep.size()) +
-     " hiddenBody=" + std::to_string(npcBody.hiddenRenderers.size()) + " merged=" + std::to_string(npcBody.headMerged));
+     " cloth=" + std::to_string(npcBody.clothRenderers.size()) +
+     " body=" + std::to_string(npcBody.bodyRenderers.size()) + " merged=" + std::to_string(npcBody.headMerged));
  return true;
 }
 
@@ -905,19 +959,21 @@ void EvaluateNpcFkProcedural(float dt, float scale,
  local[2] = NpcFk::EulerDeg(breath * 1.6f, walking ? sw * 3.0f * amp : 0.f, 0.f);
  local[4] = NpcFk::EulerDeg(-breath * 1.2f, 0.f, 0.f);
 
- // Drop T-pose arms down naturally to sides (-72°/+72° Z), bent slightly at elbows, swinging while walking!
- local[5] = NpcFk::EulerDeg(0.f, 0.f, -3.f + breath * 1.0f);
- local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, -72.f);
- local[7] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, -sw) * 14.f * amp) : -12.f, 0.f, 0.f);
- local[9] = NpcFk::EulerDeg(0.f, 0.f, 3.f - breath * 1.0f);
- local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, 72.f);
- local[11] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, sw) * 14.f * amp) : -12.f, 0.f, 0.f);
+ // Drop T-pose arms down naturally to sides:
+ //   In RH quaternion algebra: (-1,0,0) rotated by +72 deg around +Z -> (-0.31, -0.95, 0) DOWN!
+ //                             (+1,0,0) rotated by -72 deg around +Z -> (+0.31, -0.95, 0) DOWN!
+ local[5] = NpcFk::EulerDeg(0.f, 0.f, 4.f + breath * 1.0f);
+ local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, 72.f);
+ local[7] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, -sw) * 14.f * amp) : -10.f, 0.f, 0.f);
+ local[9] = NpcFk::EulerDeg(0.f, 0.f, -4.f - breath * 1.0f);
+ local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, -72.f);
+ local[11] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, sw) * 14.f * amp) : -10.f, 0.f, 0.f);
 
  // Legs: natural straight stance when idle, full thigh/calf stride when walking!
- local[13] = NpcFk::EulerDeg(walking ? -sw * 28.f * amp : 0.f, 0.f, -1.5f);
+ local[13] = NpcFk::EulerDeg(walking ? -sw * 28.f * amp : 0.f, 0.f, 1.5f);
  local[14] = NpcFk::EulerDeg(walking ? (std::max(0.f, sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
  local[15] = NpcFk::EulerDeg(walking ? -sw * 8.f * amp : 0.f, 0.f, 0.f);
- local[17] = NpcFk::EulerDeg(walking ? sw * 28.f * amp : 0.f, 0.f, 1.5f);
+ local[17] = NpcFk::EulerDeg(walking ? sw * 28.f * amp : 0.f, 0.f, -1.5f);
  local[18] = NpcFk::EulerDeg(walking ? (std::max(0.f, -sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
  local[19] = NpcFk::EulerDeg(walking ? sw * 8.f * amp : 0.f, 0.f, 0.f);
 
@@ -987,6 +1043,10 @@ void PumpNpcBody(float dt) {
    npcBody.enabled = true;
    BindNpcBodyGo(hypnoLockedGo);
   }
+  // Automatically switch to nude body (stage 2) ONLY when entering an H-scene (never on Follow Me!)
+  if (npcBody.active && !npcBody.headMerged && npcBody.stripStage < 2) {
+   ApplyNpcStripStage(2);
+  }
   if (npcBody.active && npcBody.useFk) {
    std::string lp = hypnoPendingNpcPhase;
    for (char& c : lp) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
@@ -1015,7 +1075,22 @@ void PumpNpcBody(float dt) {
   npcBody.lockRequest = false;
   LockNearestScreenNpc();
  }
+ if (npcBody.pendingStripStage >= 0) {
+  const int st = npcBody.pendingStripStage;
+  npcBody.pendingStripStage = -1;
+  if (!npcBody.active && hypnoLockedGo && Living(hypnoLockedGo)) {
+   npcBody.enabled = true;
+   BindNpcBodyGo(hypnoLockedGo);
+  }
+  ApplyNpcStripStage(st);
+ }
  if (!npcBody.enabled || !npcBody.active) return;
+ // Only render our custom nude hw_body_female.hwb when fully stripped (stage 2) or in H-scene!
+ // At stage 0 (clothed) and stage 1 (outer cloth stripped -> native Endfield skin!), keep native renderers untouched.
+ if (npcBody.stripStage < 2 && !npcBody.hSceneActive) {
+  EaiLiquidD3D::ClearNpcBodyFrame();
+  return;
+ }
  if (!Living(npcBody.npcGo) || !Living(npcBody.npcRoot)) {
   ClearNpcBodyBinding(true);
   npcBody.status = "鎖定的 NPC 已離開場景";
@@ -1080,7 +1155,7 @@ void PumpNpcBody(float dt) {
                           npcBody.bodyScale, npcBody.asset.bones[i].restPos, &frame.skinMatrices[i * 16]);
   }
 
-  // Sync NPC's original head/face/hair anchor Transform to follow the FK Head position during H-scene / gait!
+  // Sync NPC's original head/face/hair anchor Transform (POSITION + ROTATION!) to follow the FK Head!
   if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr) && npcBody.hSceneActive) {
    const float* m = rootWorld.m;
    const auto& hp = npcBody.fkCurPos[4];
@@ -1090,6 +1165,12 @@ void PumpNpcBody(float dt) {
     m[2] * hp.x + m[6] * hp.y + m[10] * hp.z + m[14],
    };
    WriteValue(SetPosition, npcBody.headTrackTr, worldHead);
+   PoseMath::Quaternion rootWorldQ{};
+   if (Value(WorldRotation, npcBody.npcRoot, rootWorldQ) && PoseMath::Normalize(rootWorldQ)) {
+    constexpr PoseMath::Quaternion kCamToHead{0.5f, -0.5f, -0.5f, 0.5f};
+    auto worldHeadQ = PoseMath::Multiply(PoseMath::Multiply(rootWorldQ, npcBody.fkCurRot[4]), kCamToHead);
+    if (PoseMath::Normalize(worldHeadQ)) WriteValue(SetWorldRotation, npcBody.headTrackTr, worldHeadQ);
+   }
   }
  } else {
   for (uint32_t i = 0; i < frame.boneCount; ++i) {

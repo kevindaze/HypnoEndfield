@@ -196,7 +196,13 @@ struct VSOut {
 };
 
 float4 PSMain(VSOut i) : SV_TARGET {
- float3 albedo = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
+ float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
+ // Preserve rich rose/pink pigment on intimate details (nipples, areola, vulva)
+ float roseMask = saturate((raw.r - max(raw.g, raw.b)) * 4.5 - 0.14);
+ // Shift neutral skin tone closer to Endfield's cooler, softer porcelain NPR skin palette
+ float3 efSkin = lerp(raw, float3(raw.r * 1.02, raw.g * 1.05, raw.b * 1.10) + float3(0.025, 0.022, 0.028), 0.55);
+ float3 albedo = lerp(efSkin, raw * float3(1.06, 0.92, 0.96), roseMask);
+
  float3 N = normalize(i.worldNrm);
  float3 V = normalize(gCamPos.xyz - i.worldPos);
  if (dot(N, V) < 0.0) N = -N;
@@ -204,17 +210,20 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- float cel = smoothstep(0.32, 0.58, halfL);
- float3 shadeColor = albedo * float3(0.82, 0.68, 0.66);
- float3 litColor = albedo * float3(1.06, 1.02, 0.99);
- float3 color = lerp(shadeColor, litColor, cel);
+ // Soft Endfield-style 2-band NPR skin ramp + warm subsurface terminator scatter
+ float cel = smoothstep(0.28, 0.62, halfL);
+ float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * 0.12;
+ float3 shadeColor = albedo * float3(0.86, 0.76, 0.79) + float3(sss * 0.42, sss * 0.16, sss * 0.14);
+ float3 litColor = albedo * float3(1.05, 1.02, 1.00);
+ float hemi = saturate(N.y * 0.5 + 0.5);
+ float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.045 * hemi);
 
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 3.0) * gSkinTint.w;
- color += albedo * rim;
+ float rim = pow(saturate(1.0 - NdotV), 3.4) * (gSkinTint.w * 0.42);
+ color += albedo * float3(0.96, 0.90, 0.94) * rim;
 
- float spec = pow(saturate(dot(N, H)), 28.0) * 0.06;
- color += float3(spec, spec * 0.94, spec * 0.90);
+ float spec = pow(saturate(dot(N, H)), 22.0) * 0.032;
+ color += float3(spec, spec * 0.95, spec * 0.92);
 
  return float4(color * gLightDir.w, 1.0);
 }
