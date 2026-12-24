@@ -292,12 +292,29 @@ bool TrySwapHypnoClipsInPlace(const Presets::Entry& entry, const std::string& pa
  return true;
 }
 
+std::string hypnoPendingNpcPosKey;
+std::string hypnoPendingNpcPhase;
+bool hypnoPendingNpcHStart = false;
+bool hypnoPendingNpcHStop = false;
+bool hypnoNpcHActiveFlag = false;
+
 bool PlayHypnoPosition(const std::string& key, const std::string& phase) {
- // NEVER silently fall back to Pelica when a street/Valley IV NPC is the hypnotized target!
+ // For hypnotized Valley IV / street NPCs: play the exact HypnoWorker female clip directly
+ // on the GPU-skinned 21-bone hw_body_female.hwb FK animator (NEVER falls back to Pelica!).
  if (hypnoLockedIsNpc) {
-  hypnoStatus = "「" + hypnoLockedName + "」為 CPU 蒙皮路人 NPC，目前無法直接套用雙人 H 骨架（不會誤用佩利卡）";
-  Log("[HypnoH] Blocked H-scene fallback to Pelica while NPC locked: " + hypnoLockedKey);
-  return false;
+  const bool foundSpec = std::any_of(HypnoEndfield::kPositions.begin(), HypnoEndfield::kPositions.end(),
+   [&](const auto& p) { return p.key == key; });
+  if (!foundSpec) { hypnoStatus = "找不到指定體位：" + key; return false; }
+  const std::string effPhase = phase.empty() ? std::string(HypnoEndfield::RecommendedPhase(hypnoSession.CurrentStage())) : phase;
+  hypnoActivePosition = key;
+  hypnoActivePhase = effPhase;
+  hypnoPendingNpcPosKey = key;
+  hypnoPendingNpcPhase = effPhase;
+  hypnoPendingNpcHStart = true;
+  hypnoNpcHActiveFlag = true;
+  hypnoStatus = "NPC 素體動畫：" + hypnoLockedName + " · " + key + " (" + effPhase + ")";
+  Log("[HypnoNpcH] Queued FK clip -> " + key + "_" + effPhase + "_f for " + hypnoLockedKey);
+  return true;
  }
  if (!hypnoLockedKey.empty()) {
   workflow.draft.target = hypnoLockedKey;

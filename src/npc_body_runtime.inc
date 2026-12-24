@@ -28,6 +28,22 @@ struct NpcBodyState {
  bool headMerged = false;
  bool active = false;
  bool drawLogged = false;
+ bool useFk = false;
+ bool hSceneActive = false;
+ float fkWalkPhase = 0.f;
+ float fkIdlePhase = 0.f;
+ float hTime = 0.f;
+ float hCrossfadeT = 1.f;
+ std::shared_ptr<ImportedAnimation::Clip> hPartnerClip;
+ std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> fkPrevRot{};
+ std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones> fkPrevPos{};
+ std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> fkCurRot{};
+ std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones> fkCurPos{};
+ bool fkPrevValid = false;
+ void* headTrackTr = nullptr;
+ PoseMath::Vector3 headBaseLocalPos{};
+ PoseMath::Quaternion headBaseLocalRot{};
+ bool headBaseSaved = false;
  std::string status = "尚未鎖定路人 NPC";
  bool castPending = false;
  int castWeakPoint = 0;
@@ -177,6 +193,12 @@ void RestoreNpcBodyRenderers() {
 }
 
 void ClearNpcBodyBinding(bool keepEnabled = true) {
+ if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr)) {
+  WriteValue(SetLocalPosition, npcBody.headTrackTr, npcBody.headBaseLocalPos);
+  WriteRotation(npcBody.headTrackTr, npcBody.headBaseLocalRot);
+ }
+ npcBody.headTrackTr = nullptr;
+ npcBody.headBaseSaved = false;
  RestoreNpcBodyRenderers();
  EaiLiquidD3D::ClearNpcBodyFrame();
  npcBody.pins.reset();
@@ -185,6 +207,11 @@ void ClearNpcBodyBinding(bool keepEnabled = true) {
  npcBody.active = false;
  npcBody.headMerged = false;
  npcBody.drawLogged = false;
+ npcBody.useFk = false;
+ npcBody.hSceneActive = false;
+ npcBody.hPartnerClip.reset();
+ npcBody.fkPrevValid = false;
+ npcBody.hCrossfadeT = 1.f;
  for (auto& b : npcBody.bones) { b = {}; }
  if (!keepEnabled) npcBody.enabled = false;
 }
@@ -303,31 +330,32 @@ bool BindNpcBodyGo(void* go) {
       " treeBip=" + std::to_string(treeFoundCount) + " nodes=" + sample);
  }
 
- // For CPU-animated Valley IV NPCs (bones=0, bp=41, treeBip>=3), anchor hw_body_female.hwb
- // directly to npcRoot + live Bip001_* transforms using clean bind-rest height scaling.
+ // For CPU-animated Valley IV NPCs (bones=0, bp=41, treeBip>=2), drive our own 21-bone FK solver
+ // directly into the GPU-skinned hw_body_female.hwb shader (supports relaxed idle, Follow Me gait,
+ // AND all 21 HypnoWorker female H-scene clips without needing Endfield's empty SMR.bones!).
+ npcBody.useFk = false;
  const bool useRootAnchorFallback = (mappedCount < 6 && treeFoundCount >= 2);
  if (useRootAnchorFallback) {
   float rootScale = 1.28f;
   PoseMath::Vector3 rootPos{}, headPos{};
-  if (Value(Position, pRoot, rootPos) && npcBody.bones[3].tr && Living(npcBody.bones[3].tr) &&
-      Value(Position, npcBody.bones[3].tr, headPos)) {
+  void* headTr = npcBody.bones[4].tr; // Bip001_Head is bone index 4 in HWB1
+  if (Value(Position, pRoot, rootPos) && headTr && Living(headTr) && Value(Position, headTr, headPos)) {
    const float dy = headPos.y - rootPos.y;
    if (dy > 0.9f && dy < 2.2f && npcBody.asset.header.neckY > 0.5f) {
-    // Head pivot is ~0.08m above neck base
-    rootScale = std::clamp((dy - 0.06f) / npcBody.asset.header.neckY, 0.85f, 1.45f);
+    rootScale = std::clamp((dy - 0.04f) / npcBody.asset.header.neckY, 0.85f, 1.45f);
    }
   }
-  npcBody.bodyScale = rootScale;
-  float sMat[16]{};
-  NpcMat::MakeScale(rootScale, sMat);
-  for (size_t i = 0; i < npcBody.asset.bones.size(); ++i) {
-   npcBody.bones[i].tr = pRoot;
-   std::memcpy(npcBody.bones[i].alignToHw, sMat, sizeof(sMat));
-   npcBody.bones[i].valid = true;
+  if (headTr && Living(headTr) && headTr != pRoot) {
+   npcBody.headTrackTr = headTr;
+   npcBody.headBaseSaved = Value(LocalPosition, headTr, npcBody.headBaseLocalPos) &&
+                           Rotation(headTr, npcBody.headBaseLocalRot);
   }
+  npcBody.bodyScale = rootScale;
+  npcBody.useFk = true;
+  npcBody.fkPrevValid = false;
   mappedCount = int(npcBody.asset.bones.size());
-  Log("[NpcBody] RootAnchorFallback active for CPU-animated NPC '" + npcBody.npcName +
-      "' scale=" + std::to_string(rootScale));
+  Log("[NpcBody] 21-bone FK enabled for CPU-animated NPC '" + npcBody.npcName +
+      "' scale=" + std::to_string(rootScale) + " headTrack=" + std::to_string(int(npcBody.headBaseSaved)));
  }
 
  // Compute automatic uniform body scale from NPC neck-to-foot height vs HW neckY
@@ -758,10 +786,223 @@ void ExecutePendingHypnoCast() {
      " depth=" + std::to_string(int(std::round(hypnoSession.depth))) + "%");
 }
 
-void PumpNpcBody(float) {
+namespace NpcFk {
+inline PoseMath::Quaternion EulerDeg(float pitchX, float yawY, float rollZ) {
+ constexpr float k = 0.00872664626f; // deg * pi / 360
+ const float hx = pitchX * k, hy = yawY * k, hz = rollZ * k;
+ const PoseMath::Quaternion qy{0.f, std::sin(hy), 0.f, std::cos(hy)};
+ const PoseMath::Quaternion qx{std::sin(hx), 0.f, 0.f, std::cos(hx)};
+ const PoseMath::Quaternion qz{0.f, 0.f, std::sin(hz), std::cos(hz)};
+ auto q = PoseMath::Multiply(PoseMath::Multiply(qy, qx), qz);
+ PoseMath::Normalize(q);
+ return q;
+}
+inline PoseMath::Vector3 Sub(const PoseMath::Vector3& a, const PoseMath::Vector3& b) {
+ return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+inline PoseMath::Vector3 Add(const PoseMath::Vector3& a, const PoseMath::Vector3& b) {
+ return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+inline void BuildSkinMatrix(const float rootWorld[16], const PoseMath::Vector3& fkPos,
+                            const PoseMath::Quaternion& fkRot, float scale,
+                            const float restPos[3], float outMat[16]) {
+ float tNegRest[16]{}, sMat[16]{}, rMat[16]{}, tPos[16]{}, tmp1[16]{}, tmp2[16]{}, localMat[16]{};
+ NpcMat::MakeTrans(-restPos[0], -restPos[1], -restPos[2], tNegRest);
+ NpcMat::MakeScale(scale, sMat);
+ NpcMat::MakeFromQuat(fkRot, rMat);
+ NpcMat::MakeTrans(fkPos.x, fkPos.y, fkPos.z, tPos);
+ NpcMat::Mul(sMat, tNegRest, tmp1);
+ NpcMat::Mul(rMat, tmp1, tmp2);
+ NpcMat::Mul(tPos, tmp2, localMat);
+ NpcMat::Mul(rootWorld, localMat, outMat);
+}
+} // namespace NpcFk
+
+bool EvaluateNpcFkFromClip(const ImportedAnimation::Clip& clip, float timeSec, float scale,
+                           std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones>& outPos,
+                           std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones>& outRot) {
+ if (!clip.bindSnapshot || !clip.bindSnapshot->Valid()) return false;
+ const auto& bs = *clip.bindSnapshot;
+ const uint32_t nb = uint32_t(npcBody.asset.bones.size());
+
+ std::map<std::string, const ImportedAnimation::Track*> trackByBone;
+ for (const auto& tr : clip.tracks) {
+  if (!tr.keys.empty()) trackByBone[tr.bone] = &tr;
+ }
+ std::map<std::string, PoseMath::Quaternion> clipModelRot;
+ auto sampleLocal = [&](const std::string& name) -> PoseMath::Quaternion {
+  if (auto it = trackByBone.find(name); it != trackByBone.end()) {
+   return it->second->Sample(timeSec);
+  }
+  return {};
+ };
+ std::function<PoseMath::Quaternion(const std::string&)> evalModelRot = [&](const std::string& name) -> PoseMath::Quaternion {
+  if (auto it = clipModelRot.find(name); it != clipModelRot.end()) return it->second;
+  const auto lq = sampleLocal(name);
+  PoseMath::Quaternion wq = lq;
+  if (auto pit = bs.parents.find(name); pit != bs.parents.end() && !pit->second.empty() && pit->second != "Root") {
+   wq = PoseMath::Multiply(evalModelRot(pit->second), lq);
+   PoseMath::Normalize(wq);
+  }
+  clipModelRot[name] = wq;
+  return wq;
+ };
+
+ // Pelvis world-ish position inside NPC root frame
+ PoseMath::Vector3 pelvPos{0.f, npcBody.asset.header.hipY * scale, 0.f};
+ if (auto pit = trackByBone.find("Bip001_Pelvis"); pit != trackByBone.end() && pit->second->keys.front().position) {
+  const PoseMath::Vector3 pLocal = pit->second->SamplePosition(timeSec);
+  PoseMath::Quaternion bipRot{};
+  PoseMath::Vector3 bipPos{};
+  if (auto bit = trackByBone.find("Bip001"); bit != trackByBone.end()) {
+   bipRot = bit->second->Sample(timeSec);
+   if (bit->second->keys.front().position) bipPos = bit->second->SamplePosition(timeSec);
+  }
+  const auto rotated = PoseMath::Rotate(bipRot, pLocal);
+  const float clipScale = (bs.legHeight > 0.3f) ? std::clamp(scale * npcBody.asset.header.hipY / bs.legHeight, 0.7f, 1.35f) : 1.f;
+  pelvPos = {(bipPos.x + rotated.x) * clipScale, std::max(0.02f, (bipPos.y + rotated.y) * clipScale), (bipPos.z + rotated.z) * clipScale};
+ }
+
+ const int* parents = npcBody.fallbackParent;
+ for (uint32_t i = 0; i < nb; ++i) {
+  const std::string name(npcBody.asset.bones[i].name);
+  const auto cq = evalModelRot(name);
+  PoseMath::Quaternion srcQ{};
+  if (auto sit = bs.modelRotations.find(name); sit != bs.modelRotations.end()) srcQ = sit->second;
+  auto hwQ = PoseMath::Multiply(cq, PoseMath::Inverse(srcQ));
+  PoseMath::Normalize(hwQ);
+  outRot[i] = hwQ;
+  const int p = parents[i];
+  if (p < 0) {
+   outPos[i] = pelvPos;
+  } else {
+   const auto& rc = npcBody.asset.bones[i].restPos;
+   const auto& rp = npcBody.asset.bones[p].restPos;
+   const PoseMath::Vector3 off{(rc[0] - rp[0]) * scale, (rc[1] - rp[1]) * scale, (rc[2] - rp[2]) * scale};
+   outPos[i] = NpcFk::Add(outPos[p], PoseMath::Rotate(outRot[p], off));
+  }
+ }
+ return true;
+}
+
+void EvaluateNpcFkProcedural(float dt, float scale,
+                             std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones>& outPos,
+                             std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones>& outRot) {
+ npcBody.fkIdlePhase += dt * 1.9f;
+ const bool walking = hypnoFollow.enabled && hypnoLockedIsNpc && hypnoFollow.currentSpeed > 0.04f;
+ const float amp = walking ? std::clamp(hypnoFollow.currentSpeed / 2.2f, 0.f, 1.15f) : 0.f;
+ if (walking) npcBody.fkWalkPhase += dt * (6.5f + 2.8f * amp);
+
+ const float sw = std::sin(npcBody.fkWalkPhase);
+ const float breath = std::sin(npcBody.fkIdlePhase);
+ std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> local{};
+ for (auto& q : local) q = {};
+
+ // Pelvis subtle bounce + twist while walking, soft hip shift while idle
+ local[0] = NpcFk::EulerDeg(walking ? 3.f * amp : 0.f, walking ? -sw * 4.5f * amp : breath * 1.2f, walking ? sw * 2.5f * amp : 0.f);
+ // Spine & Spine2 breathing + counter-twist
+ local[1] = NpcFk::EulerDeg(breath * 1.4f, walking ? sw * 3.5f * amp : 0.f, 0.f);
+ local[2] = NpcFk::EulerDeg(breath * 1.6f, walking ? sw * 3.0f * amp : 0.f, 0.f);
+ local[4] = NpcFk::EulerDeg(-breath * 1.2f, 0.f, 0.f);
+
+ // Drop T-pose arms down naturally to sides (-72°/+72° Z), bent slightly at elbows, swinging while walking!
+ local[5] = NpcFk::EulerDeg(0.f, 0.f, -3.f + breath * 1.0f);
+ local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, -72.f);
+ local[7] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, -sw) * 14.f * amp) : -12.f, 0.f, 0.f);
+ local[9] = NpcFk::EulerDeg(0.f, 0.f, 3.f - breath * 1.0f);
+ local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, 72.f);
+ local[11] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, sw) * 14.f * amp) : -12.f, 0.f, 0.f);
+
+ // Legs: natural straight stance when idle, full thigh/calf stride when walking!
+ local[13] = NpcFk::EulerDeg(walking ? -sw * 28.f * amp : 0.f, 0.f, -1.5f);
+ local[14] = NpcFk::EulerDeg(walking ? (std::max(0.f, sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
+ local[15] = NpcFk::EulerDeg(walking ? -sw * 8.f * amp : 0.f, 0.f, 0.f);
+ local[17] = NpcFk::EulerDeg(walking ? sw * 28.f * amp : 0.f, 0.f, 1.5f);
+ local[18] = NpcFk::EulerDeg(walking ? (std::max(0.f, -sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
+ local[19] = NpcFk::EulerDeg(walking ? sw * 8.f * amp : 0.f, 0.f, 0.f);
+
+ const float bobY = walking ? (std::fabs(sw) * 0.025f * amp) : (breath * 0.004f);
+ const int* parents = npcBody.fallbackParent;
+ const uint32_t nb = uint32_t(npcBody.asset.bones.size());
+ for (uint32_t i = 0; i < nb; ++i) {
+  const int p = parents[i];
+  const auto& rc = npcBody.asset.bones[i].restPos;
+  if (p < 0) {
+   outPos[i] = {rc[0] * scale, rc[1] * scale + bobY, rc[2] * scale};
+   outRot[i] = local[i];
+  } else {
+   const auto& rp = npcBody.asset.bones[p].restPos;
+   const PoseMath::Vector3 off{(rc[0] - rp[0]) * scale, (rc[1] - rp[1]) * scale, (rc[2] - rp[2]) * scale};
+   outPos[i] = NpcFk::Add(outPos[p], PoseMath::Rotate(outRot[p], off));
+   outRot[i] = PoseMath::Multiply(outRot[p], local[i]);
+   PoseMath::Normalize(outRot[i]);
+  }
+ }
+}
+
+void StartNpcHSceneClip(const std::shared_ptr<ImportedAnimation::Clip>& fClip) {
+ if (!fClip) return;
+ if (npcBody.fkPrevValid || npcBody.useFk) {
+  npcBody.fkPrevPos = npcBody.fkCurPos;
+  npcBody.fkPrevRot = npcBody.fkCurRot;
+  npcBody.fkPrevValid = true;
+  npcBody.hCrossfadeT = 0.f;
+ } else {
+  npcBody.hCrossfadeT = 1.f;
+ }
+ npcBody.hPartnerClip = fClip;
+ npcBody.hTime = 0.f;
+ npcBody.hSceneActive = true;
+}
+
+void StopNpcHSceneClip() {
+ if (!npcBody.hSceneActive) return;
+ npcBody.fkPrevPos = npcBody.fkCurPos;
+ npcBody.fkPrevRot = npcBody.fkCurRot;
+ npcBody.fkPrevValid = true;
+ npcBody.hCrossfadeT = 0.f;
+ npcBody.hSceneActive = false;
+ npcBody.hPartnerClip.reset();
+ npcBody.hTime = 0.f;
+}
+
+void PumpNpcBody(float dt) {
+ const float safeDt = (std::isfinite(dt) && dt > 0.f) ? std::min(dt, 0.05f) : (1.f / 60.f);
  // Keep live reticle scanning active for Hypno-Cam (handles both squad operators & Valley IV NPCs)
- if (hook && InteractionPanel::Editing() && !(pose.pins && pose.mode == Mode::Custom)) {
+ if (hook && InteractionPanel::Editing() && !(pose.pins && pose.mode == Mode::Custom) && !npcBody.hSceneActive) {
   ScanHypnoAimTarget(false, false);
+ }
+ if (hypnoPendingNpcHStop) {
+  hypnoPendingNpcHStop = false;
+  hypnoNpcHActiveFlag = false;
+  StopNpcHSceneClip();
+  if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr)) {
+   WriteValue(SetLocalPosition, npcBody.headTrackTr, npcBody.headBaseLocalPos);
+   WriteRotation(npcBody.headTrackTr, npcBody.headBaseLocalRot);
+  }
+ }
+ if (hypnoPendingNpcHStart) {
+  hypnoPendingNpcHStart = false;
+  if (hypnoLockedGo && Living(hypnoLockedGo) && (npcBody.npcGo != hypnoLockedGo || !npcBody.active)) {
+   npcBody.enabled = true;
+   BindNpcBodyGo(hypnoLockedGo);
+  }
+  if (npcBody.active && npcBody.useFk) {
+   std::string lp = hypnoPendingNpcPhase;
+   for (char& c : lp) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+   std::string clipId = "hw_" + hypnoPendingNpcPosKey + "_" + lp + "_f";
+   auto it = animationLibrary.find(clipId);
+   if (it == animationLibrary.end()) {
+    clipId = "hw_" + hypnoPendingNpcPosKey + "_weak_f";
+    it = animationLibrary.find(clipId);
+   }
+   if (it != animationLibrary.end() && it->second) {
+    StartNpcHSceneClip(it->second);
+    Log("[HypnoNpcH] Playing 21-bone FK clip=" + clipId + " dur=" + std::to_string(it->second->duration));
+   } else {
+    Log("[HypnoNpcH] Missing female clip: " + clipId);
+   }
+  }
  }
  ExecutePendingHypnoCast();
  if (npcBody.clearRequest) {
@@ -803,18 +1044,67 @@ void PumpNpcBody(float) {
  EaiNpcBody::NpcBodyFrame frame{};
  frame.active = true;
  frame.boneCount = uint32_t(npcBody.asset.bones.size());
- for (uint32_t i = 0; i < frame.boneCount; ++i) {
-  const auto& b = npcBody.bones[i];
-  if (!b.valid || !Living(b.tr)) {
-   NpcMat::Identity(&frame.skinMatrices[i * 16]);
-   continue;
+
+ if (npcBody.useFk) {
+  ReferenceMatrix rootWorld{};
+  if (!Value(LocalToWorld, npcBody.npcRoot, rootWorld)) return;
+
+  std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones> targetPos{};
+  std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> targetRot{};
+  bool evaluatedClip = false;
+  if (npcBody.hSceneActive && npcBody.hPartnerClip && npcBody.hPartnerClip->duration > 0.f) {
+   npcBody.hTime += safeDt * animationSpeed;
+   npcBody.hTime = std::fmod(npcBody.hTime, npcBody.hPartnerClip->duration);
+   evaluatedClip = EvaluateNpcFkFromClip(*npcBody.hPartnerClip, npcBody.hTime, npcBody.bodyScale, targetPos, targetRot);
   }
-  ReferenceMatrix world{};
-  if (!Value(LocalToWorld, b.tr, world)) {
-   NpcMat::Identity(&frame.skinMatrices[i * 16]);
-   continue;
+  if (!evaluatedClip) {
+   EvaluateNpcFkProcedural(safeDt, npcBody.bodyScale, targetPos, targetRot);
   }
-  NpcMat::Mul(world.m, b.alignToHw, &frame.skinMatrices[i * 16]);
+
+  // Smooth 0.22s crossfade across idle/walk/H-position transitions
+  if (npcBody.fkPrevValid && npcBody.hCrossfadeT < 1.f) {
+   npcBody.hCrossfadeT = std::min(1.f, npcBody.hCrossfadeT + safeDt / 0.22f);
+   const float u = npcBody.hCrossfadeT;
+   const float sm = u * u * (3.f - 2.f * u);
+   for (uint32_t i = 0; i < frame.boneCount; ++i) {
+    npcBody.fkCurPos[i] = PoseMath::Lerp(npcBody.fkPrevPos[i], targetPos[i], sm);
+    npcBody.fkCurRot[i] = PoseMath::Nlerp(npcBody.fkPrevRot[i], targetRot[i], sm);
+   }
+  } else {
+   npcBody.fkCurPos = targetPos;
+   npcBody.fkCurRot = targetRot;
+  }
+
+  for (uint32_t i = 0; i < frame.boneCount; ++i) {
+   NpcFk::BuildSkinMatrix(rootWorld.m, npcBody.fkCurPos[i], npcBody.fkCurRot[i],
+                          npcBody.bodyScale, npcBody.asset.bones[i].restPos, &frame.skinMatrices[i * 16]);
+  }
+
+  // Sync NPC's original head/face/hair anchor Transform to follow the FK Head position during H-scene / gait!
+  if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr) && npcBody.hSceneActive) {
+   const float* m = rootWorld.m;
+   const auto& hp = npcBody.fkCurPos[4];
+   const PoseMath::Vector3 worldHead{
+    m[0] * hp.x + m[4] * hp.y + m[8] * hp.z + m[12],
+    m[1] * hp.x + m[5] * hp.y + m[9] * hp.z + m[13],
+    m[2] * hp.x + m[6] * hp.y + m[10] * hp.z + m[14],
+   };
+   WriteValue(SetPosition, npcBody.headTrackTr, worldHead);
+  }
+ } else {
+  for (uint32_t i = 0; i < frame.boneCount; ++i) {
+   const auto& b = npcBody.bones[i];
+   if (!b.valid || !Living(b.tr)) {
+    NpcMat::Identity(&frame.skinMatrices[i * 16]);
+    continue;
+   }
+   ReferenceMatrix world{};
+   if (!Value(LocalToWorld, b.tr, world)) {
+    NpcMat::Identity(&frame.skinMatrices[i * 16]);
+    continue;
+   }
+   NpcMat::Mul(world.m, b.alignToHw, &frame.skinMatrices[i * 16]);
+  }
  }
  const PoseMath::Vector3 lightDir{0.35f, 0.85f, 0.38f};
  EaiLiquidD3D::PublishNpcBodyFrame(frame, mainCam, lightDir);

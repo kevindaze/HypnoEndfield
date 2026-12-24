@@ -568,7 +568,7 @@ void RenderLeft(int originX, int originY, int clientH) {
   } else {
    if (snapshot.hypnoLockedIsNpc) {
     DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f,
-               L"路人NPC暫無全身骨架（不會誤用佩利卡）", CmdStartH, 0, false, false, false, 11.5f, false, 8.f);
+               L"♥  NPC 素體 H 動畫 (21體位)", CmdStartH, 0, true, false, false, 13.f, false, 8.f);
    } else {
     DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 14.5f);
    }
