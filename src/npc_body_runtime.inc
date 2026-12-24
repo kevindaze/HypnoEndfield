@@ -766,8 +766,6 @@ void PumpNpcBody(float) {
  ExecutePendingHypnoCast();
  if (npcBody.clearRequest) {
   npcBody.clearRequest = false;
-  hypnoLockedPins.reset();
-  hypnoLockedGo = nullptr;
   ClearNpcBodyBinding(false);
   npcBody.status = "已還原路人 NPC 原外觀";
   return;

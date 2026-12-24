@@ -148,6 +148,8 @@ void EnsureFirstPersonPartnerBones() {
  void* candidateGo = nullptr;
  if (pose.pins && Living(pose.targetModel)) {
   candidateGo = pose.targetModel;
+ } else if (!hypnoLockedKey.empty() && hypnoLockedGo && Living(hypnoLockedGo)) {
+  candidateGo = hypnoLockedGo;
  } else {
   Pins scanPins;
   EachPartner(scanPins, [&](void*, void* go, int) {

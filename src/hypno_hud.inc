@@ -566,7 +566,12 @@ void RenderLeft(int originX, int originY, int clientH) {
    cy += 36.f;
    DrawButton(g, sf, 14.f, cy, float(w - 28), 30.f, L"○ 自由解鎖（跳過催眠直接做愛）", CmdToggleFreeUnlock, 0, false, false, false, 12.f);
   } else {
-   DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 14.5f);
+   if (snapshot.hypnoLockedIsNpc) {
+    DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f,
+               L"路人NPC暫無全身骨架（不會誤用佩利卡）", CmdStartH, 0, false, false, false, 11.5f, false, 8.f);
+   } else {
+    DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 14.5f);
+   }
    cy += 44.f;
    DrawButton(g, sf, 14.f, cy, half, 30.f, followLbl, CmdToggleFollow, 0, false, snapshot.hypnoFollowEnabled, false, 12.f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, spawnLbl, CmdSpawnFemaleMenu, 0, false, false, false, 11.5f);
@@ -588,10 +593,14 @@ void RenderLeft(int originX, int originY, int clientH) {
    DrawButton(g, sf, 14.f, cy, half, 32.f, L"服從指令", CmdCommand, 0, false, false, false, 12.5f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 32.f, L"響指喚醒", CmdSnapRelease, 0, false, false, false, 12.5f);
    cy += 38.f;
-   const std::wstring clothLbl = snapshot.clothPullStrippedCount > 0
-    ? (L"穿回服裝 (" + std::to_wstring(snapshot.clothPullStrippedCount) + L")")
-    : (snapshot.clothPullEnabled ? L"拖曳脫衣:開" : L"拖曳脫衣:關");
-   DrawButton(g, sf, 14.f, cy, half, 30.f, clothLbl, CmdClothToggleOrRestore, 0, false, false, snapshot.clothPullStrippedCount > 0, 11.5f);
+   const std::wstring clothLbl = snapshot.hypnoLockedIsNpc
+    ? (snapshot.npcBodyLocked ? L"還原NPC服裝" : L"套用NPC素體")
+    : (snapshot.clothPullStrippedCount > 0
+       ? (L"穿回服裝 (" + std::to_wstring(snapshot.clothPullStrippedCount) + L")")
+       : (snapshot.clothPullEnabled ? L"拖曳脫衣:開" : L"拖曳脫衣:關"));
+   DrawButton(g, sf, 14.f, cy, half, 30.f, clothLbl, CmdClothToggleOrRestore, 0, false,
+              snapshot.hypnoLockedIsNpc && snapshot.npcBodyLocked,
+              !snapshot.hypnoLockedIsNpc && snapshot.clothPullStrippedCount > 0, 11.5f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, snapshot.hypnoFreeUnlock ? L"● 自由解鎖" : L"○ 自由解鎖", CmdToggleFreeUnlock, 0, false, snapshot.hypnoFreeUnlock, false, 11.5f, false, 6.f);
    cy += 36.f;
    DrawButton(g, sf, 14.f, cy, half, 26.f, L"弱點：" + std::wstring(
@@ -1324,7 +1333,8 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   case CmdTouchPart: execute({Action::HypnoAction, 2, float(hit.param)}); break;
   case CmdWhisper: execute({Action::HypnoAction, 1, 4.f}); break;
   case CmdClothToggleOrRestore:
-   if (snapshot.clothPullStrippedCount > 0) execute({Action::ClothPullRestoreAll});
+   if (snapshot.hypnoLockedIsNpc) execute({Action::NpcBodyToggle});
+   else if (snapshot.clothPullStrippedCount > 0) execute({Action::ClothPullRestoreAll});
    else execute({Action::ClothPullToggle});
    break;
   case CmdPositionMenu: OpenPositionMenu(hwnd, hit.rc); break;

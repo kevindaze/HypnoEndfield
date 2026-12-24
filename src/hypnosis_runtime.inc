@@ -63,6 +63,11 @@ void SyncHypnoExpression(bool force = false) {
  if (!force && hypnoExpressionLinked && stage == hypnoLastSyncedStage) return;
  hypnoLastSyncedStage = stage;
  hypnoLastVoice = std::string(hypnoSession.ActiveVoiceCue());
+ // NEVER drive Pelica / squad operator facial expressions when the hypnotized target is a street NPC!
+ if (hypnoLockedIsNpc) {
+  hypnoExpressionLinked = true;
+  return;
+ }
  const auto expr = HypnoEndfield::ExpressionForStageAndMode(stage, hypnoSession.activeMode);
  ahegao.directBoneActive = false;
  ahegao.settings.autoLink = false;
@@ -288,6 +293,16 @@ bool TrySwapHypnoClipsInPlace(const Presets::Entry& entry, const std::string& pa
 }
 
 bool PlayHypnoPosition(const std::string& key, const std::string& phase) {
+ // NEVER silently fall back to Pelica when a street/Valley IV NPC is the hypnotized target!
+ if (hypnoLockedIsNpc) {
+  hypnoStatus = "「" + hypnoLockedName + "」為 CPU 蒙皮路人 NPC，目前無法直接套用雙人 H 骨架（不會誤用佩利卡）";
+  Log("[HypnoH] Blocked H-scene fallback to Pelica while NPC locked: " + hypnoLockedKey);
+  return false;
+ }
+ if (!hypnoLockedKey.empty()) {
+  workflow.draft.target = hypnoLockedKey;
+  selectedIdentity = hypnoLockedKey;
+ }
  const bool foundSpec = std::any_of(HypnoEndfield::kPositions.begin(), HypnoEndfield::kPositions.end(),
   [&](const auto& p) { return p.key == key; });
  if (!foundSpec) { hypnoStatus = "找不到指定體位：" + key; return false; }

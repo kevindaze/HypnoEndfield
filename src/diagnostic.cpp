@@ -2515,6 +2515,7 @@ void PanelExecute(InteractionPanel::Command command){std::lock_guard lock(gate);
   }else{
    hypnoStatus="催眠模式："+std::string(HypnoEndfield::ModeNameZh(hypnoSession.activeMode));
   }
+  if(!hypnoLockedKey.empty())hypnoSessionsByKey[hypnoLockedKey]=hypnoSession;
   SyncHypnoExpression(true);
   panelStatus=hypnoStatus;
   break;
