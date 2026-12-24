@@ -10,10 +10,12 @@
 #include "overlay_panel.h"
 #include "free_camera_math.h"
 namespace FreeCameraInput {
-inline std::atomic_bool blocked{false},enabled{false},fpActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
+inline std::atomic_bool blocked{false},enabled{false},fpActive{false},orbitActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
 inline std::atomic_bool noNumpadMode{false},inBuildingMode{false},textInputFocused{false};
 inline std::atomic<int> alpha0KeyCode{48},alpha9KeyCode{57};
 inline std::atomic<int> hotkey{VK_F9},toggleRequests{0},mouseX{0},mouseY{0};
+inline std::atomic<int> orbitDx{0},orbitDy{0},orbitWheel{0},orbitMidDblClicks{0};
+inline std::atomic<ULONGLONG> lastMidDownAt{0};
 inline bool NoNumpadActive(){return noNumpadMode.load()&&!inBuildingMode.load()&&!textInputFocused.load();}
 inline bool IsTopRowDigitVk(int vk){return vk>='0'&&vk<='9';}
 inline std::array<std::atomic_bool,256> keys{},rawKeys{};
@@ -26,7 +28,7 @@ using BufferFn=UINT(WINAPI*)(PRAWINPUT,PUINT,UINT);
 inline DataFn nextData=nullptr;inline BufferFn nextBuffer=nullptr;
 inline bool Focused(){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);return pid==GetCurrentProcessId();}
 inline bool OwnInput(){return Focused()&&!InteractionPanel::Editing();}
-inline void ClearMotion(){mouseX=mouseY=0;}
+inline void ClearMotion(){mouseX=mouseY=0;orbitDx=orbitDy=orbitWheel=0;}
 inline std::mutex shortcutMutex;
 inline bool shortcutDown=false;
 inline int shortcutKey=0;
@@ -97,8 +99,22 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   auto& mouse=input.data.mouse;USHORT flags=mouse.usButtonFlags;
   for(auto item:{std::array<int,3>{VK_LBUTTON,RI_MOUSE_LEFT_BUTTON_DOWN,RI_MOUSE_LEFT_BUTTON_UP},{VK_RBUTTON,RI_MOUSE_RIGHT_BUTTON_DOWN,RI_MOUSE_RIGHT_BUTTON_UP},{VK_MBUTTON,RI_MOUSE_MIDDLE_BUTTON_DOWN,RI_MOUSE_MIDDLE_BUTTON_UP},{VK_XBUTTON1,RI_MOUSE_BUTTON_4_DOWN,RI_MOUSE_BUTTON_4_UP},{VK_XBUTTON2,RI_MOUSE_BUTTON_5_DOWN,RI_MOUSE_BUTTON_5_UP}}){if(flags&item[1])RawButton(item[0],true,now);if(flags&item[2])RawButton(item[0],false,now);}
   ++mousePackets;lastMouse=now;
+  const bool hypnoCam=(orbitActive||fpActive)&&Focused()&&!InteractionPanel::MouseOver();
+  if((flags&RI_MOUSE_MIDDLE_BUTTON_DOWN)&&hypnoCam){
+   const auto prev=lastMidDownAt.exchange(now);
+   if(prev&&now>=prev&&now-prev<=380){++orbitMidDblClicks;lastMidDownAt=0;}
+  }
+  const bool wheelEvt=(flags&RI_MOUSE_WHEEL)!=0;
+  if(wheelEvt&&hypnoCam){orbitWheel+=int(static_cast<SHORT>(mouse.usButtonData));}
   if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
+  if(hypnoCam&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){orbitDx+=mouse.lLastX;orbitDy+=mouse.lLastY;}
   if(suppress){mouse.lLastX=mouse.lLastY=0;mouse.usButtonFlags=mouse.usButtonData=0;mouse.ulRawButtons=0;++filteredPackets;}
+  else if(orbitActive&&!InteractionPanel::Editing()&&Focused()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON]||wheelEvt||(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP)))){
+   mouse.lLastX=mouse.lLastY=0;
+   mouse.usButtonFlags&=~(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP|RI_MOUSE_WHEEL);
+   if(wheelEvt)mouse.usButtonData=0;
+   ++filteredPackets;
+  }
   return true;
  }
  return false;
@@ -134,7 +150,7 @@ template<class Read> inline void Poll(Read read,bool own,ULONGLONG now){
 }
 inline DWORD WINAPI Run(void*){
  MSG message{};PeekMessageW(&message,nullptr,0,0,PM_NOREMOVE);auto timer=SetTimer(nullptr,0,10,nullptr);const int key=hotkey.load();ObserveShortcut(key,(GetAsyncKeyState(key)&0x8000)!=0,false,GetTickCount64(),false);POINT last{};GetCursorPos(&last);if(started)SetEvent(started);
- while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&now-lastMouse.load()>250){mouseX+=point.x-last.x;mouseY+=point.y-last.y;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
+ while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);const int pdx=point.x-last.x,pdy=point.y-last.y;if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&now-lastMouse.load()>250){mouseX+=pdx;mouseY+=pdy;}if((orbitActive||fpActive)&&Focused()&&!InteractionPanel::MouseOver()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&(InteractionPanel::Editing()||now-lastMouse.load()>250)){orbitDx+=pdx;orbitDy+=pdy;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
  if(timer)KillTimer(nullptr,timer);return 0;
 }
 inline void Start(){if(!worker){started=CreateEventW(nullptr,TRUE,FALSE,nullptr);worker=CreateThread(nullptr,0,Run,nullptr,0,&workerId);if(worker&&started)WaitForSingleObject(started,2000);}}

@@ -53,6 +53,7 @@ enum HudCmd {
  CmdSpeedSlider,
  CmdFpLookMode,
  CmdFpAutoHide,
+ CmdToggleHideGameUi,
  CmdFpResetLook,
  CmdFpSlider,
  CmdSetWeakPoint,
@@ -486,8 +487,10 @@ void RenderLeft(int originX, int originY, int clientH) {
  if (!inter) {
   if (inH) {
    FillRound(g, 4.f, y, float(w - 8), 22.f, 6.f, C(196, 22, 17, 26), &kBorderSoft, 1.f);
-   DrawStr(g, PhaseZh(snapshot.hypnoActivePhase) + L" · " + ActivePosName() + L"  [F1/Num0 操作]",
-           12.f, y, float(w - 24), 22.f, 11.f, kTextMuted, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+   const std::wstring camHint = snapshot.firstPersonEnabled
+    ? L"第一人稱 · 左/右拖轉頭 · 滾輪FOV · 雙擊中鍵重置"
+    : L"左拖旋轉 · 中拖平移 · 雙擊中鍵重置 · 滾輪縮放";
+   DrawStr(g, camHint, 10.f, y, float(w - 20), 22.f, 10.5f, kTextMuted, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
   }
  } else if (!inH) {
   // Post-hypnosis / Conversation state (tutorial_3.png!)
@@ -709,45 +712,49 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
    // Camera App tab inside smartphone (desktop First-Person + Ryu Head Hide!)
    DrawStr(g, L"相機 / 第一人稱", 18.f, y, float(w - 36), 24.f, 15.f, kTextMain, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
    y += 32.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 38.f,
-              snapshot.firstPersonEnabled ? L"● 第一人稱：開 (F6)" : L"○ 開啟第一人稱 (F6)",
-              CmdToggleFp, 0, snapshot.firstPersonEnabled, false, false, 13.5f, false, 9.f);
-   y += 46.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 36.f,
+   DrawButton(g, sf, 18.f, y, float(w - 36), 34.f,
+              snapshot.firstPersonEnabled ? L"● 第一人稱：開 (F6)" : L"○ 環繞視角 ↔ 第一人稱 (F6)",
+              CmdToggleFp, 0, snapshot.firstPersonEnabled, false, false, 12.f, false, 9.f);
+   y += 40.f;
+   DrawButton(g, sf, 18.f, y, float(w - 36), 32.f,
               snapshot.controlledVisibility == 1 ? L"● 罪袋頭部：已隱藏" : L"○ 隱藏罪袋頭部",
-              CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 13.f, false, 9.f);
-   y += 44.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 30.f,
+              CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 12.f, false, 9.f);
+   y += 38.f;
+   DrawButton(g, sf, 18.f, y, float(w - 36), 28.f,
+              snapshot.hypnoHideGameUi ? L"● 隱藏原版技能 UI：開" : L"○ 隱藏原版技能 UI：關",
+              CmdToggleHideGameUi, 0, false, snapshot.hypnoHideGameUi, false, 11.5f, false, 7.f);
+   y += 33.f;
+   DrawButton(g, sf, 18.f, y, float(w - 36), 28.f,
               snapshot.firstPersonAutoHideHead ? L"● 第一人稱自動隱藏頭部" : L"○ 第一人稱自動隱藏頭部",
               CmdFpAutoHide, 0, false, snapshot.firstPersonAutoHideHead, false, 11.5f, false, 7.f);
-   y += 38.f;
+   y += 34.f;
 
-   DrawStr(g, L"自動視線目標", 18.f, y, float(w - 36), 18.f, 11.5f, kTextMuted);
-   y += 22.f;
+   DrawStr(g, L"第一人稱視線目標", 18.f, y, float(w - 36), 18.f, 11.f, kTextMuted);
+   y += 20.f;
    static const wchar_t* kLook[]{L"看女角臉", L"結合／胸", L"跟隨頭部"};
    const float lw = (float(w - 36) - 8.f) / 3.f;
    for (int i = 0; i < 3; ++i) {
-    DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 28.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 11.f, false, 6.f);
+    DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 26.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 11.f, false, 6.f);
    }
-   y += 38.f;
+   y += 32.f;
 
    wchar_t b0[16]{}, b1[16]{}, b2[16]{};
    swprintf_s(b0, L"%.0f cm", snapshot.firstPersonEyeForwardCm);
    swprintf_s(b1, L"%.0f cm", snapshot.firstPersonEyeUpCm);
    swprintf_s(b2, L"%.0f°", snapshot.firstPersonFovDeg);
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 28.f, L"前後偏移", b0, CmdFpSlider, 0, snapshot.firstPersonEyeForwardCm, -20.f, 30.f, 1.f, kPink);
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"前後偏移", b0, CmdFpSlider, 0, snapshot.firstPersonEyeForwardCm, -20.f, 30.f, 1.f, kPink);
+   y += 27.f;
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"上下偏移", b1, CmdFpSlider, 1, snapshot.firstPersonEyeUpCm, -20.f, 20.f, 1.f, kPink);
+   y += 27.f;
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"視野 FOV", b2, CmdFpSlider, 2, snapshot.firstPersonFovDeg, 40.f, 100.f, 1.f, kCyan);
    y += 32.f;
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 28.f, L"上下偏移", b1, CmdFpSlider, 1, snapshot.firstPersonEyeUpCm, -20.f, 20.f, 1.f, kPink);
-   y += 32.f;
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 28.f, L"視野 FOV", b2, CmdFpSlider, 2, snapshot.firstPersonFovDeg, 40.f, 100.f, 1.f, kCyan);
-   y += 40.f;
 
    const float m2 = (float(w - 36) - 6.f) * 0.5f;
-   DrawButton(g, sf, 18.f, y, m2, 32.f, L"↺ 重設視角", CmdFpResetLook, 0, false, false, false, 12.f, false, 7.f);
-   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 32.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 12.f, false, 7.f);
-   y += 40.f;
-   DrawStr(g, L"按住右鍵拖動可環顧四周", 18.f, y, float(w - 36), 20.f, 11.f, kTextDim,
-           Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+   DrawButton(g, sf, 18.f, y, m2, 30.f, L"↺ 重設視角", CmdFpResetLook, 0, false, false, false, 12.f, false, 7.f);
+   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 30.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 12.f, false, 7.f);
+   y += 34.f;
+   DrawStr(g, snapshot.firstPersonEnabled ? L"左/右拖轉頭 · 滾輪調 FOV" : L"左拖旋轉 · 中拖平移 · 滾輪縮放",
+           16.f, y, float(w - 32), 18.f, 10.5f, kTextDim, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
   }
   // Home gesture bar
   FillRound(g, float(w) * 0.5f - 40.f, float(h - 15), 80.f, 4.f, 2.f, C(150, 210, 190, 218));
@@ -952,6 +959,7 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
    break;
   case CmdFpLookMode: execute({Action::FirstPersonLookMode, hit.param}); break;
   case CmdFpAutoHide: execute({Action::FirstPersonTune, 3}); break;
+  case CmdToggleHideGameUi: execute({Action::HypnoHideGameUi}); break;
   case CmdFpResetLook: execute({Action::FirstPersonResetLook}); break;
   default: break;
  }

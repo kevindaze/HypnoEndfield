@@ -2826,6 +2826,7 @@ bool Start(Read read,Execute command){if(threadHandle)return true;readSnapshot=r
 void Stop(){closing=true;mouseCaptured=false;if(threadHandle){auto window=panel.load();if(window){HWND popup=GetLastActivePopup(window);if(popup&&popup!=window)PostMessageW(popup,WM_CLOSE,0,0);PostMessageW(window,WM_CLOSE,0,0);}PostThreadMessageW(threadId,WM_QUIT,0,0);WaitForSingleObject(threadHandle,2000);CloseHandle(threadHandle);threadHandle=nullptr;}panel=nullptr;}
 void Show(bool show){visible=show;}
 bool Editing(){return editing.load();}
+bool IsHypnoGameUi(){return hypnoGameUi&&!vrPanelOpen.load();}
 bool MouseOver(){if(mouseCaptured||boneGizmoHoverActive.load()||clothPullDragActive.load()||clothPullHoverActive.load()||HypnoHud::MouseOverAny())return true;auto window=panel.load();if(!window||!IsWindowVisible(window))return false;POINT cursor{};RECT rect{};return GetCursorPos(&cursor)&&GetWindowRect(window,&rect)&&PtInRect(&rect,cursor);}
 void SetVrPanelOpen(bool open){vrPanelOpen=open;if(!open)vrPrevTrigger=false;auto window=panel.load();if(window)PostMessageW(window,WM_APP+10,open?1:0,0);}
 bool CopyVrPanelBgra(std::vector<uint8_t>& outPixels,int& outWidth,int& outHeight){

@@ -1,8 +1,19 @@
 // Desktop First-Person Camera (no OpenXR headset required).
 // Runs entirely in the existing gameplay TailLateTick + CinemachineBrain.PushStateToUnityCamera hooks.
-struct FirstPersonState {
+ struct FirstPersonState {
  bool enabled = false;
  bool autoHideHead = true;
+ bool hypnoHideGameUi = true;
+ bool orbitAutoEnable = true;
+ bool orbitEnabled = false;
+ float orbitBaseYaw = 0.f;
+ float orbitYaw = 0.f, orbitYawGoal = 0.f;
+ float orbitPitch = 8.f, orbitPitchGoal = 8.f;
+ float orbitDist = 1.65f, orbitDistGoal = 1.65f;
+ float orbitPanX = 0.f, orbitPanXGoal = 0.f;
+ float orbitPanY = 0.f, orbitPanYGoal = 0.f;
+ void* orbitModelGo = nullptr;
+
  float eyeForwardCm = 6.f;
  float eyeUpCm = 4.f;
  float fovDeg = 68.f;
@@ -50,6 +61,7 @@ struct FirstPersonState {
 bool BundledLiveMesh();
 void SetControlledVisibilityMode(int newMode);
 void StopFreeCamera(const char* status);
+void StopOrbitCamera();
 
 namespace FirstPersonMath {
 inline float WrapDeg(float deg) {
@@ -171,12 +183,15 @@ void RestoreFirstPersonCamera(bool keepHeadChoice = false) {
   if (firstPerson.nearSaved) WriteValue(CameraSetNearClip, firstPerson.camera, firstPerson.savedNearClip);
  }
  firstPerson.enabled = false;
+ firstPerson.orbitEnabled = false;
+ firstPerson.orbitModelGo = nullptr;
  firstPerson.wrote = false;
  firstPerson.fovSaved = false;
  firstPerson.nearSaved = false;
  firstPerson.writtenFov = -1.f;
  firstPerson.writtenNearClip = -1.f;
  firstPerson.smoothedValid = false;
+ FreeCameraInput::orbitActive = false;
  ClearFirstPersonBoneCache();
  if (!keepHeadChoice && firstPerson.fpHidHead) {
   firstPerson.fpHidHead = false;
@@ -209,6 +224,7 @@ bool BeginFirstPersonCamera() {
  if (freeCamera.enabled) {
   StopFreeCamera("已切換至第一人稱視角");
  }
+ StopOrbitCamera();
  void* cam = Call(CameraMain);
  void* camTr = cam ? Call(ComponentTransform, cam) : nullptr;
  PoseMath::Vector3 pos{};
@@ -327,8 +343,82 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
  return PoseMath::Normalize(outRot);
 }
 
+void ResetHypnoOrbitView(bool instant = false) {
+ firstPerson.orbitYawGoal = 0.f;
+ firstPerson.orbitPitchGoal = 8.f;
+ firstPerson.orbitDistGoal = 1.65f;
+ firstPerson.orbitPanXGoal = 0.f;
+ firstPerson.orbitPanYGoal = 0.f;
+ if (instant) {
+  firstPerson.orbitYaw = 0.f;
+  firstPerson.orbitPitch = 8.f;
+  firstPerson.orbitDist = 1.65f;
+  firstPerson.orbitPanX = 0.f;
+  firstPerson.orbitPanY = 0.f;
+ }
+}
+
+bool ComputeOrbitPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quaternion& outRot) {
+ EnsureFirstPersonPartnerBones();
+ if (!Living(firstPerson.partnerGo)) return false;
+
+ const std::string_view attachTarget = [&]() -> std::string_view {
+  for (const auto& p : HypnoEndfield::kPositions) {
+   if (p.key == hypnoActivePosition) return p.attachTarget;
+  }
+  return {};
+ }();
+
+ PoseMath::Vector3 pivot{};
+ bool havePivot = false;
+ if (attachTarget == "mouth" && Living(firstPerson.partnerHead)) {
+  havePivot = Value(Position, firstPerson.partnerHead, pivot) && PoseMath::Finite(pivot);
+ } else if (attachTarget == "chest" && Living(firstPerson.partnerSpine2)) {
+  havePivot = Value(Position, firstPerson.partnerSpine2, pivot) && PoseMath::Finite(pivot);
+ } else if (Living(firstPerson.partnerPelvis) && Living(firstPerson.partnerSpine2)) {
+  PoseMath::Vector3 p0{}, p1{};
+  if (Value(Position, firstPerson.partnerPelvis, p0) && Value(Position, firstPerson.partnerSpine2, p1)) {
+   pivot = {(p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f + 0.08f, (p0.z + p1.z) * 0.5f};
+   havePivot = PoseMath::Finite(pivot);
+  }
+ }
+ if (!havePivot && Living(firstPerson.partnerSpine2)) {
+  havePivot = Value(Position, firstPerson.partnerSpine2, pivot) && PoseMath::Finite(pivot);
+ }
+ if (!havePivot && Living(firstPerson.partnerHead)) {
+  havePivot = Value(Position, firstPerson.partnerHead, pivot) && PoseMath::Finite(pivot);
+ }
+ if (!havePivot) return false;
+
+ if (dt > 0.f) {
+  const float alpha = 1.f - std::exp(-14.f * std::min(dt, 0.05f));
+  firstPerson.orbitYaw = FirstPersonMath::SmoothAngle(firstPerson.orbitYaw, firstPerson.orbitYawGoal, dt, 14.f);
+  firstPerson.orbitPitch += (firstPerson.orbitPitchGoal - firstPerson.orbitPitch) * alpha;
+  firstPerson.orbitDist += (firstPerson.orbitDistGoal - firstPerson.orbitDist) * alpha;
+  firstPerson.orbitPanX += (firstPerson.orbitPanXGoal - firstPerson.orbitPanX) * alpha;
+  firstPerson.orbitPanY += (firstPerson.orbitPanYGoal - firstPerson.orbitPanY) * alpha;
+ }
+
+ const float camYaw = FirstPersonMath::WrapDeg(firstPerson.orbitBaseYaw + firstPerson.orbitYaw);
+ const float camPitch = std::clamp(firstPerson.orbitPitch, -45.f, 75.f);
+ outRot = PoseMath::YawPitch(camYaw, camPitch);
+ if (!PoseMath::Normalize(outRot)) return false;
+
+ const auto right = PoseMath::Rotate(outRot, {1.f, 0.f, 0.f});
+ const auto up = PoseMath::Rotate(outRot, {0.f, 1.f, 0.f});
+ const auto fwd = PoseMath::Rotate(outRot, {0.f, 0.f, 1.f});
+ const PoseMath::Vector3 panPivot{
+  pivot.x + right.x * firstPerson.orbitPanX + up.x * firstPerson.orbitPanY,
+  pivot.y + right.y * firstPerson.orbitPanX + up.y * firstPerson.orbitPanY,
+  pivot.z + right.z * firstPerson.orbitPanX + up.z * firstPerson.orbitPanY,
+ };
+ const float dist = std::clamp(firstPerson.orbitDist, 0.45f, 3.50f);
+ outPos = {panPivot.x - fwd.x * dist, panPivot.y - fwd.y * dist, panPivot.z - fwd.z * dist};
+ return PoseMath::Finite(outPos);
+}
+
 void ApplyFirstPersonCameraView(float dt) {
- if (!firstPerson.enabled) return;
+ if (!firstPerson.enabled && !firstPerson.orbitEnabled) return;
  if (!Living(firstPerson.camera) || !Living(firstPerson.camTransform)) return;
  if (Call(CameraMain) != firstPerson.camera) return;
 
@@ -343,21 +433,92 @@ void ApplyFirstPersonCameraView(float dt) {
 
  PoseMath::Vector3 pos{};
  PoseMath::Quaternion rot{};
- if (!ComputeFirstPersonPose(dt, pos, rot)) return;
+ const bool ok = firstPerson.enabled ? ComputeFirstPersonPose(dt, pos, rot) : ComputeOrbitPose(dt, pos, rot);
+ if (!ok) return;
 
  if (WriteValue(SetPosition, firstPerson.camTransform, pos) && WriteValue(SetWorldRotation, firstPerson.camTransform, rot)) {
   firstPerson.wrote = true;
   firstPerson.writtenPosition = pos;
   firstPerson.writtenRotation = rot;
  }
- const float targetFov = std::clamp(firstPerson.fovDeg, 40.f, 100.f);
+ const float targetFov = firstPerson.enabled ? std::clamp(firstPerson.fovDeg, 40.f, 100.f) : 52.f;
  if (std::abs(firstPerson.writtenFov - targetFov) > 0.1f) {
   if (WriteValue(CameraSetFov, firstPerson.camera, targetFov)) firstPerson.writtenFov = targetFov;
  }
- constexpr float kFpNear = 0.03f;
- if (std::abs(firstPerson.writtenNearClip - kFpNear) > 0.001f) {
-  if (WriteValue(CameraSetNearClip, firstPerson.camera, kFpNear)) firstPerson.writtenNearClip = kFpNear;
+ constexpr float kNear = 0.03f;
+ if (std::abs(firstPerson.writtenNearClip - kNear) > 0.001f) {
+  if (WriteValue(CameraSetNearClip, firstPerson.camera, kNear)) firstPerson.writtenNearClip = kNear;
  }
+}
+
+bool ShouldHideHypnoGameUi() {
+ if (!firstPerson.hypnoHideGameUi || freeCamera.enabled || vrState.active) return false;
+ if (firstPerson.enabled) return true;
+ if (pose.pins && pose.mode == Mode::Custom) return true;
+ if (InteractionPanel::Editing() && InteractionPanel::IsHypnoGameUi()) return true;
+ return false;
+}
+
+void StopOrbitCamera() {
+ if (!firstPerson.orbitEnabled) return;
+ FreeCameraInput::orbitActive = false;
+ if (!firstPerson.enabled) {
+  if (firstPerson.wrote && Living(firstPerson.camTransform)) {
+   WriteValue(SetPosition, firstPerson.camTransform, firstPerson.savedPosition);
+   WriteValue(SetWorldRotation, firstPerson.camTransform, firstPerson.savedRotation);
+  }
+  if (Living(firstPerson.camera)) {
+   if (firstPerson.fovSaved) WriteValue(CameraSetFov, firstPerson.camera, firstPerson.savedFov);
+   if (firstPerson.nearSaved) WriteValue(CameraSetNearClip, firstPerson.camera, firstPerson.savedNearClip);
+  }
+  firstPerson.wrote = false;
+  firstPerson.fovSaved = false;
+  firstPerson.nearSaved = false;
+  firstPerson.writtenFov = -1.f;
+  firstPerson.writtenNearClip = -1.f;
+  ClearFirstPersonBoneCache();
+ }
+ firstPerson.orbitEnabled = false;
+ firstPerson.orbitModelGo = nullptr;
+}
+
+bool EnsureOrbitCamera() {
+ if (!hook || vrState.active || freeCamera.enabled || firstPerson.enabled) return false;
+ if (!InstallCameraOutput()) return false;
+ void* cam = Call(CameraMain);
+ void* camTr = cam ? Call(ComponentTransform, cam) : nullptr;
+ if (!Living(cam) || !Living(camTr)) return false;
+
+ EnsureFirstPersonPartnerBones();
+ if (!Living(firstPerson.partnerGo)) return false;
+
+ if (!firstPerson.orbitEnabled || firstPerson.camera != cam || firstPerson.orbitModelGo != firstPerson.partnerGo) {
+  if (!firstPerson.orbitEnabled) {
+   firstPerson.pins = std::make_unique<Pins>();
+   firstPerson.camera = firstPerson.pins->Keep(cam);
+   firstPerson.camTransform = firstPerson.pins->Keep(camTr);
+   Value(Position, firstPerson.camTransform, firstPerson.savedPosition);
+   Value(WorldRotation, firstPerson.camTransform, firstPerson.savedRotation);
+   firstPerson.fovSaved = Value(CameraGetFov, firstPerson.camera, firstPerson.savedFov);
+   firstPerson.nearSaved = Value(CameraNearClip, firstPerson.camera, firstPerson.savedNearClip);
+   firstPerson.writtenFov = -1.f;
+   firstPerson.writtenNearClip = -1.f;
+   firstPerson.wrote = false;
+  }
+  firstPerson.orbitModelGo = firstPerson.partnerGo;
+  // Default front-facing framing like HypnoWorker H-scene (facing the partner!)
+  void* rootTr = Call(GoTransform, firstPerson.partnerGo);
+  PoseMath::Quaternion pRot{};
+  if (Living(rootTr) && Value(WorldRotation, rootTr, pRot) && PoseMath::Normalize(pRot)) {
+   const auto fwd = PoseMath::Rotate(pRot, {0.f, 0.f, 1.f});
+   firstPerson.orbitBaseYaw = FirstPersonMath::WrapDeg(std::atan2(fwd.x, fwd.z) * 57.29577951f + 180.f);
+  }
+  ResetHypnoOrbitView(true);
+  FreeCameraInput::ClearMotion();
+  firstPerson.orbitEnabled = true;
+ }
+ FreeCameraInput::orbitActive = true;
+ return true;
 }
 
 void PumpFirstPersonCamera(float dt) {
@@ -369,29 +530,76 @@ void PumpFirstPersonCamera(float dt) {
  }
  firstPerson.prevF6 = f6;
 
- if (!firstPerson.enabled) return;
+ // Auto-manage HypnoWorker-style third-person orbit camera during active H-scenes when not in FP/FreeCam/VR.
+ const bool wantOrbit = firstPerson.orbitAutoEnable && pose.pins && pose.mode == Mode::Custom &&
+                        !firstPerson.enabled && !freeCamera.enabled && !vrState.active;
+ if (wantOrbit) EnsureOrbitCamera();
+ else StopOrbitCamera();
+
+ if (!firstPerson.enabled && !firstPerson.orbitEnabled) return;
  if (vrState.active) {
-  StopFirstPersonCamera("已切換至 VR 模式");
+  if (firstPerson.enabled) StopFirstPersonCamera("已切換至 VR 模式");
+  else StopOrbitCamera();
   return;
  }
  if (!Living(firstPerson.camera) || !Living(firstPerson.camTransform) || Call(CameraMain) != firstPerson.camera) {
-  StopFirstPersonCamera("場景相機已變更，第一人稱已關閉");
+  if (firstPerson.enabled) StopFirstPersonCamera("場景相機已變更，第一人稱已關閉");
+  else StopOrbitCamera();
   return;
  }
- if (!EnsureFirstPersonMainBones()) {
+ if (firstPerson.enabled && !EnsureFirstPersonMainBones()) {
   StopFirstPersonCamera("主控角色已變更，第一人稱已關閉");
   return;
  }
- if (focused && !InteractionPanel::Editing()) {
-  const int dx = FreeCameraInput::mouseX.exchange(0);
-  const int dy = FreeCameraInput::mouseY.exchange(0);
-  if ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 && (dx != 0 || dy != 0)) {
-   firstPerson.lookYawOffset = std::clamp(firstPerson.lookYawOffset + float(dx) * 0.15f, -120.f, 120.f);
-   firstPerson.lookPitchOffset = std::clamp(firstPerson.lookPitchOffset + float(dy) * 0.15f, -75.f, 75.f);
+
+ const int odx = FreeCameraInput::orbitDx.exchange(0);
+ const int ody = FreeCameraInput::orbitDy.exchange(0);
+ const int wheel = FreeCameraInput::orbitWheel.exchange(0);
+ const int rdx = FreeCameraInput::mouseX.exchange(0);
+ const int rdy = FreeCameraInput::mouseY.exchange(0);
+ const int midDbl = FreeCameraInput::orbitMidDblClicks.exchange(0);
+
+ if (focused && !InteractionPanel::MouseOver()) {
+  if (midDbl > 0) {
+   if (firstPerson.enabled) {
+    firstPerson.lookYawOffset = 0.f;
+    firstPerson.lookPitchOffset = 0.f;
+    firstPerson.fovDeg = 68.f;
+   } else {
+    ResetHypnoOrbitView(false);
+   }
   }
- } else {
-  FreeCameraInput::mouseX.exchange(0);
-  FreeCameraInput::mouseY.exchange(0);
+  const bool leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+  const bool midDown = (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+  const bool rightDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+
+  if (firstPerson.enabled) {
+   const int dx = (rightDown && (rdx != 0 || rdy != 0)) ? rdx : (leftDown ? odx : 0);
+   const int dy = (rightDown && (rdx != 0 || rdy != 0)) ? rdy : (leftDown ? ody : 0);
+   if (dx != 0 || dy != 0) {
+    firstPerson.lookYawOffset = std::clamp(firstPerson.lookYawOffset + float(dx) * 0.15f, -120.f, 120.f);
+    firstPerson.lookPitchOffset = std::clamp(firstPerson.lookPitchOffset + float(dy) * 0.15f, -75.f, 75.f);
+   }
+   if (wheel != 0) {
+    firstPerson.fovDeg = std::clamp(firstPerson.fovDeg - float(wheel) / 120.f * 3.f, 40.f, 100.f);
+   }
+  } else {
+   // HypnoWorker 1.4 exact controls:
+   //   Left-drag   = OrbitView (rotate around partner)
+   //   Middle-drag = PanView (shift view pivot)
+   //   Wheel       = ZoomView (distance)
+   if (leftDown && (odx != 0 || ody != 0)) {
+    firstPerson.orbitYawGoal = FirstPersonMath::WrapDeg(firstPerson.orbitYawGoal + float(odx) * 0.28f);
+    firstPerson.orbitPitchGoal = std::clamp(firstPerson.orbitPitchGoal + float(ody) * 0.24f, -45.f, 75.f);
+   } else if (midDown && (odx != 0 || ody != 0)) {
+    const float panScale = 0.0018f * std::max(0.5f, firstPerson.orbitDist);
+    firstPerson.orbitPanXGoal = std::clamp(firstPerson.orbitPanXGoal - float(odx) * panScale, -0.85f, 0.85f);
+    firstPerson.orbitPanYGoal = std::clamp(firstPerson.orbitPanYGoal + float(ody) * panScale, -0.85f, 0.85f);
+   }
+   if (wheel != 0) {
+    firstPerson.orbitDistGoal = std::clamp(firstPerson.orbitDistGoal - float(wheel) / 120.f * 0.16f, 0.45f, 3.50f);
+   }
+  }
  }
  ApplyFirstPersonCameraView(dt);
 }

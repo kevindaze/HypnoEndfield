@@ -81,8 +81,8 @@ void RestoreCameraUi(){
  for(auto& item:freeCamera.hiddenCanvases)if(Living(item.canvas))WriteValue(SetUiEnabled,item.canvas,item.enabled);
  freeCamera.hiddenCanvases.clear();freeCamera.uiPins.reset();freeCamera.uiScanAt=0;
 }
-void PumpCameraUi(){
- if(!freeCamera.hideUi){if(freeCamera.uiPins)RestoreCameraUi();return;}
+void PumpCameraUi(bool extraHide=false){
+ if(!freeCamera.hideUi&&!extraHide){if(freeCamera.uiPins)RestoreCameraUi();return;}
  auto now=GetTickCount64();if(freeCamera.uiScanAt&&now-freeCamera.uiScanAt<250)return;freeCamera.uiScanAt=now;
  if(!uiCanvas.type_object){Log("Free camera: Canvas contract unavailable; UI remains visible");return;}
  void* args[]{uiCanvas.type_object};auto array=Call(FindCanvases,nullptr,args);int count=0;int dimension=0;void* lengthArgs[]{&dimension};
