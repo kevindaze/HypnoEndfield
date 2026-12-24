@@ -11,12 +11,13 @@ struct CameraInputHook {void* next=nullptr;void* target=nullptr;int kind=0;uint6
 std::array<CameraInputHook,64> cameraInputHooks{};size_t cameraInputHookCount=0;bool cameraInputReady=false;
 using CameraPush=void(__fastcall*)(void*,void*,void*);
 CameraPush cameraPushNext=nullptr;uint64_t cameraPushHook=0;bool cameraPushReady=false;
-bool ObserveGameCamera();void ApplyFreeCameraView();void ApplyVrCameraView(bool allowDualEyeRender=false);
+bool ObserveGameCamera();void ApplyFreeCameraView();void ApplyFirstPersonCameraView(float dt=0.f);void StopFirstPersonCamera(const char* status);void ApplyVrCameraView(bool allowDualEyeRender=false);
 void __fastcall CameraPushDetour(void* self,void* state,void* method){
  if(cameraPushNext)cameraPushNext(self,state,method);
  if(!active)return;std::lock_guard lock(gate);
  if(GetCurrentThreadId()!=unityThread)return;
  if(freeCamera.enabled&&Call(CameraMain)==freeCamera.camera&&Living(freeCamera.transform)&&ObserveGameCamera())ApplyFreeCameraView();
+ ApplyFirstPersonCameraView();
  ApplyVrCameraView();
 }
 bool InstallCameraOutput(){
@@ -102,6 +103,7 @@ void StopFreeCamera(const char* status="自由相機已關閉"){
 }
 bool BeginFreeCamera(){
  if(!hook){freeCamera.status="請先手動連接遊戲入口";return false;}
+ StopFirstPersonCamera("已切換至自由相機");
  if(!FreeCameraInput::ready||!InstallCameraInput()||!InstallCameraOutput()){freeCamera.status="自由相機輸入攔截未接通，未啟用";Log("Free camera activation rejected: required input/output hook unavailable");return false;}
  auto pins=std::make_unique<Pins>();auto camera=pins->Keep(Call(CameraMain));auto transform=camera?pins->Keep(Call(ComponentTransform,camera)):nullptr;PoseMath::Vector3 position{};PoseMath::Quaternion rotation{};
  if(!Living(camera)||!Living(transform)||!Value(Position,transform,position)||!Value(WorldRotation,transform,rotation)||!freeCamera.view.Capture(position,rotation)){freeCamera.status="找不到可控制的遊戲相機，未啟用";Log("Free camera activation rejected: no valid gameplay camera or transform");return false;}

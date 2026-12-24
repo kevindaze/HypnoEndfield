@@ -4,7 +4,7 @@
 //   2 = PenisOnly (主控僅陰莖顯示 — zero-scales non-penis Ryu submeshes live via EFMI buffer, plus vanilla D3D11 skip for endmin dih out)
 //   3 = HideAll (主控不顯示 — Unity Renderer.enabled = false, keeps Bip001 bones live)
 
-struct ControlledVisibilityState {
+ struct ControlledVisibilityState {
  int mode = 0;
  std::unique_ptr<Pins> pins;
  void* modelGo = nullptr;
@@ -15,9 +15,11 @@ struct ControlledVisibilityState {
  bool drawFilterBuilt = false;
  void* drawFilterModelGo = nullptr;
  uint64_t efmiScanVersion = 0;
- bool liveMeshZeroed = false;
+ int liveMeshMask = 0; // 0=none, 1=Ryu head hidden (Mat02/Mat03), 2=PenisOnly (non-penis hidden)
  bool startupSanitized = false;
 } controlledVis;
+
+bool BundledLiveMesh();
 
 // efmiScanGeneration is declared next to efmiScan in diagnostic.cpp.
 
@@ -39,6 +41,32 @@ bool IsPenisAttachmentLabel(const std::string& lowerLabel) {
         lowerLabel == "component 10 ryu mat07" ||
         lowerLabel == "component 9 / dih" ||
         lowerLabel == "component 9 / weap";
+}
+
+bool IsRyuHeadLabel(const std::string& lowerLabel) {
+ return lowerLabel == "component 10 ryu mat02" ||
+        lowerLabel == "component 10 ryu mat03";
+}
+
+// NaN-culls only Ryu's head/face/bag submeshes (Mat02 & Mat03, which have 0 overlap with body/penis)
+// so vertices weighted to secondary head bones (e.g. bone 59 / 455) never block first-person view.
+bool ApplyRyuHeadHideLiveOverlay(EfmiBridge::Scan& scan, bool restoreOriginal = false) {
+ const auto att = FindAttachmentMesh(scan);
+ if (!att.mesh || !att.mod || !att.ryu) return false;
+ for (auto& mod : scan.mods) {
+  if (mod.file != att.mod->file) continue;
+  bool touched = false;
+  for (auto& m : mod.meshes) {
+   if (!m.supported) continue;
+   const auto lower = EfmiBridge::Lower(EfmiBridge::MeshLabel(m.name));
+   if (!IsRyuHeadLabel(lower)) continue;
+   m.hidden = !restoreOriginal;
+   m.dirty = true;
+   touched = true;
+  }
+  return touched;
+ }
+ return false;
 }
 
 // Marks non-penis submeshes of the Ryu mod as hidden (NaN-culled in live EFMI VB0 buffer so D3D11 hardware
@@ -66,21 +94,22 @@ bool ApplyPenisOnlyLiveOverlay(EfmiBridge::Scan& scan, bool restoreOriginal = fa
 void RestorePenisOnlyLiveMesh(bool force = false, bool allowScan = true) {
  if (efmiScan.mods.empty() && allowScan) EnsureAttachmentCatalog();
  const bool staleNaN = RyuLiveBufferHasNaN(efmiScan);
- if (!controlledVis.liveMeshZeroed && !force && !staleNaN) return;
- controlledVis.liveMeshZeroed = false;
+ if (controlledVis.liveMeshMask == 0 && !force && !staleNaN) return;
+ const int prevMask = controlledVis.liveMeshMask;
+ controlledVis.liveMeshMask = 0;
  if (efmiScan.mods.empty()) return;
  auto scanCopy = efmiScan;
  if (ApplyPenisOnlyLiveOverlay(scanCopy, true)) {
   if (!liveExternalMesh) liveExternalMesh = new ExternalMesh::LiveBuffers;
   liveExternalMesh->Queue(scanCopy, false);
   liveExternalMesh->Flush();
-  if (!mouthContact.sourceBytes.empty()) {
+  if (prevMask == 2 && !mouthContact.sourceBytes.empty()) {
    PrepareMouthGeometry();
    mouthContact.nextBaselineCheck = 0;
    RefreshMouthBaseline();
   }
-  Log(staleNaN ? "[ControlledVis] Restored Ryu live mesh buffer from stale PenisOnly NaN sidecar"
-               : "[ControlledVis] Restored Ryu live mesh buffer from PenisOnly");
+  Log(staleNaN ? "[ControlledVis] Restored Ryu live mesh buffer from stale NaN sidecar"
+               : "[ControlledVis] Restored Ryu live mesh buffer");
  }
 }
 
@@ -122,12 +151,12 @@ void RemoveControlledVisibilityLayer() {
 void SetControlledVisibilityMode(int newMode) {
  newMode = std::clamp(newMode, 0, 3);
  if (newMode == controlledVis.mode) {
-  if (newMode != 2) RestorePenisOnlyLiveMesh(false, true);
+  if (newMode != 1 && newMode != 2) RestorePenisOnlyLiveMesh(false, true);
   return;
  }
  controlledVis.mode = newMode;
  controlledVis.drawFilterBuilt = false;
- if (newMode != 2) {
+ if (newMode != 1 && newMode != 2) {
   EaiLiquidD3D::ClearDrawSkipRules();
   RestorePenisOnlyLiveMesh(false, true);
  }
@@ -174,7 +203,7 @@ void ActivatePenisOnlyMode(void* currentModelGo) {
    if (!liveExternalMesh) liveExternalMesh = new ExternalMesh::LiveBuffers;
    liveExternalMesh->Queue(scanCopy, false);
    liveExternalMesh->Flush();
-   controlledVis.liveMeshZeroed = true;
+   controlledVis.liveMeshMask = 2;
    if (!mouthContact.sourceBytes.empty()) {
     PrepareMouthGeometry();
     mouthContact.nextBaselineCheck = 0;
@@ -260,17 +289,17 @@ void ApplyControlledVisibility() {
  }
 
  const int mode = controlledVis.mode;
- if (!controlledVis.startupSanitized && mode != 2) {
+ if (!controlledVis.startupSanitized && mode != 1 && mode != 2) {
   controlledVis.startupSanitized = true;
   if (efmiScan.mods.empty()) EnsureAttachmentCatalog();
   if (RyuLiveBufferHasNaN(efmiScan)) {
-   Log("[ControlledVis] Stale PenisOnly NaN live buffer detected on startup; restoring Ryu body");
+   Log("[ControlledVis] Stale NaN live buffer detected on startup; restoring Ryu body");
    RestorePenisOnlyLiveMesh(true, false);
   }
  }
  if (mode == 0) {
   if (!controlledVis.hiddenRenderers.empty()) RestoreControlledVisibilityRenderers();
-  if (controlledVis.liveMeshZeroed) RestorePenisOnlyLiveMesh();
+  if (controlledVis.liveMeshMask != 0) RestorePenisOnlyLiveMesh();
   if (controlledVis.drawFilterBuilt) {
    EaiLiquidD3D::ClearDrawSkipRules();
    controlledVis.drawFilterBuilt = false;
@@ -280,10 +309,41 @@ void ApplyControlledVisibility() {
 
  if (mode == 1) {
   if (!controlledVis.hiddenRenderers.empty()) RestoreControlledVisibilityRenderers();
-  if (controlledVis.liveMeshZeroed) RestorePenisOnlyLiveMesh();
-  if (controlledVis.drawFilterBuilt) {
-   EaiLiquidD3D::ClearDrawSkipRules();
-   controlledVis.drawFilterBuilt = false;
+  if (!controlledVis.drawFilterBuilt ||
+      controlledVis.drawFilterModelGo != controlledVis.modelGo ||
+      controlledVis.efmiScanVersion != efmiScanGeneration) {
+   if (efmiScan.mods.empty()) EnsureAttachmentCatalog();
+   const auto att = FindAttachmentMesh(efmiScan);
+   if (att.ryu && att.mod) {
+    std::vector<EaiLiquidD3D::DrawSkipRule> headRules;
+    for (const auto& m : att.mod->meshes) {
+     const auto lower = EfmiBridge::Lower(EfmiBridge::MeshLabel(m.name));
+     if (!IsRyuHeadLabel(lower) || m.count == 0) continue;
+     EaiLiquidD3D::DrawSkipRule rule{};
+     rule.indexCount = static_cast<uint32_t>(m.count);
+     rule.startIndex = static_cast<uint32_t>(m.start);
+     rule.baseVertex = static_cast<int32_t>(m.base);
+     rule.ibByteWidth = EfmiResourceByteWidth(*att.mod, m.indexResource);
+     rule.matchBaseVertex = true;
+     headRules.push_back(rule);
+    }
+    EaiLiquidD3D::SetDrawSkipRules(headRules);
+    auto scanCopy = efmiScan;
+    if (ApplyRyuHeadHideLiveOverlay(scanCopy, false)) {
+     if (!liveExternalMesh) liveExternalMesh = new ExternalMesh::LiveBuffers;
+     liveExternalMesh->Queue(scanCopy, false);
+     liveExternalMesh->Flush();
+     controlledVis.liveMeshMask = 1;
+    }
+    Log("[ControlledVis] HideHead active (Ryu Bip001_Head + Mat02/Mat03 DrawSkip=" +
+        std::to_string(headRules.size()) + " + live NaN-cull): mod=" + att.mod->name);
+   } else {
+    EaiLiquidD3D::ClearDrawSkipRules();
+    if (controlledVis.liveMeshMask != 0) RestorePenisOnlyLiveMesh();
+   }
+   controlledVis.drawFilterBuilt = true;
+   controlledVis.drawFilterModelGo = controlledVis.modelGo;
+   controlledVis.efmiScanVersion = efmiScanGeneration;
   }
   if (!Living(controlledVis.headBone)) {
    void* root = Call(GoTransform, go);
@@ -324,7 +384,7 @@ void ApplyControlledVisibility() {
  }
 
  if (mode == 3) {
-  if (controlledVis.liveMeshZeroed) RestorePenisOnlyLiveMesh();
+  if (controlledVis.liveMeshMask != 0) RestorePenisOnlyLiveMesh();
   if (controlledVis.drawFilterBuilt) {
    EaiLiquidD3D::ClearDrawSkipRules();
    controlledVis.drawFilterBuilt = false;

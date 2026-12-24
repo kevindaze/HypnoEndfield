@@ -10,7 +10,7 @@
 #include "overlay_panel.h"
 #include "free_camera_math.h"
 namespace FreeCameraInput {
-inline std::atomic_bool blocked{false},enabled{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
+inline std::atomic_bool blocked{false},enabled{false},fpActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
 inline std::atomic_bool noNumpadMode{false},inBuildingMode{false},textInputFocused{false};
 inline std::atomic<int> alpha0KeyCode{48},alpha9KeyCode{57};
 inline std::atomic<int> hotkey{VK_F9},toggleRequests{0},mouseX{0},mouseY{0};
@@ -97,7 +97,7 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   auto& mouse=input.data.mouse;USHORT flags=mouse.usButtonFlags;
   for(auto item:{std::array<int,3>{VK_LBUTTON,RI_MOUSE_LEFT_BUTTON_DOWN,RI_MOUSE_LEFT_BUTTON_UP},{VK_RBUTTON,RI_MOUSE_RIGHT_BUTTON_DOWN,RI_MOUSE_RIGHT_BUTTON_UP},{VK_MBUTTON,RI_MOUSE_MIDDLE_BUTTON_DOWN,RI_MOUSE_MIDDLE_BUTTON_UP},{VK_XBUTTON1,RI_MOUSE_BUTTON_4_DOWN,RI_MOUSE_BUTTON_4_UP},{VK_XBUTTON2,RI_MOUSE_BUTTON_5_DOWN,RI_MOUSE_BUTTON_5_UP}}){if(flags&item[1])RawButton(item[0],true,now);if(flags&item[2])RawButton(item[0],false,now);}
   ++mousePackets;lastMouse=now;
-  if(own&&enabled&&keys[VK_RBUTTON]&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
+  if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
   if(suppress){mouse.lLastX=mouse.lLastY=0;mouse.usButtonFlags=mouse.usButtonData=0;mouse.ulRawButtons=0;++filteredPackets;}
   return true;
  }
@@ -134,7 +134,7 @@ template<class Read> inline void Poll(Read read,bool own,ULONGLONG now){
 }
 inline DWORD WINAPI Run(void*){
  MSG message{};PeekMessageW(&message,nullptr,0,0,PM_NOREMOVE);auto timer=SetTimer(nullptr,0,10,nullptr);const int key=hotkey.load();ObserveShortcut(key,(GetAsyncKeyState(key)&0x8000)!=0,false,GetTickCount64(),false);POINT last{};GetCursorPos(&last);if(started)SetEvent(started);
- while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);if(own&&enabled&&keys[VK_RBUTTON]&&now-lastMouse.load()>250){mouseX+=point.x-last.x;mouseY+=point.y-last.y;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
+ while(GetMessageW(&message,nullptr,0,0)>0){if(message.message==WM_TIMER){auto now=GetTickCount64();bool own=OwnInput();Poll([](int key){return GetAsyncKeyState(key);},own,now);if(enabled&&!Focused()){focusLost=true;ClearMotion();}POINT point{};GetCursorPos(&point);if(own&&(enabled||fpActive)&&keys[VK_RBUTTON]&&now-lastMouse.load()>250){mouseX+=point.x-last.x;mouseY+=point.y-last.y;}last=point;}else{TranslateMessage(&message);DispatchMessageW(&message);}}
  if(timer)KillTimer(nullptr,timer);return 0;
 }
 inline void Start(){if(!worker){started=CreateEventW(nullptr,TRUE,FALSE,nullptr);worker=CreateThread(nullptr,0,Run,nullptr,0,&workerId);if(worker&&started)WaitForSingleObject(started,2000);}}
