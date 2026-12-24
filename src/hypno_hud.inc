@@ -70,6 +70,8 @@ enum HudCmd {
  CmdToggleFollow,
  CmdSpawnFemaleMenu,
  CmdRemoveSpawned,
+ CmdNpcLock,
+ CmdNpcBodyToggle,
 };
 
 struct Hit {
@@ -810,9 +812,12 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
 
    DrawButton(g, sf, 18.f, y, m2, 29.f, L"↺ 重設視角", CmdFpResetLook, 0, false, false, false, 11.5f, false, 7.f);
    DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 29.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 11.5f, false, 7.f);
-   y += 33.f;
-   DrawStr(g, snapshot.firstPersonEnabled ? L"左/右拖轉頭 · 滾輪調 FOV" : L"左拖旋轉 · 中拖平移 · 滾輪縮放",
-           16.f, y, float(w - 32), 18.f, 10.f, kTextDim, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+   y += 34.f;
+   DrawButton(g, sf, 18.f, y, m2, 27.f, L"鎖定路人NPC", CmdNpcLock, 0, false, snapshot.npcBodyLocked, false, 10.5f, false, 6.f);
+   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 27.f, snapshot.npcBodyEnabled ? L"● 素體替換:開" : L"○ 素體替換:關", CmdNpcBodyToggle, 0, false, snapshot.npcBodyEnabled, false, 10.5f, false, 6.f);
+   y += 30.f;
+   DrawStr(g, snapshot.npcBodyStatus.empty() ? (snapshot.firstPersonEnabled ? L"左/右拖轉頭 · 滾輪調 FOV" : L"左拖旋轉 · 中拖平移 · 滾輪縮放") : Wide(snapshot.npcBodyStatus),
+           16.f, y, float(w - 32), 18.f, 10.f, snapshot.npcBodyLocked ? kPink : kTextDim, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
   }
   // Home gesture bar
   FillRound(g, float(w) * 0.5f - 40.f, float(h - 15), 80.f, 4.f, 2.f, C(150, 210, 190, 218));
@@ -993,6 +998,8 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   case CmdSpawnFemaleMenu: OpenTargetMenu(hwnd, hit.rc, true); break;
   case CmdToggleFollow: execute({Action::HypnoFollowToggle}); break;
   case CmdRemoveSpawned: execute({Action::RemoveSpawnedCharacter}); break;
+  case CmdNpcLock: execute({Action::NpcLock}); break;
+  case CmdNpcBodyToggle: execute({Action::NpcBodyToggle}); break;
   case CmdLanguageMenu: ChooseLanguage(hwnd); break;
   case CmdToggleFp: execute({Action::FirstPersonToggle}); break;
   case CmdToggleHead: execute({Action::ControlledVisibility, -1}); break;

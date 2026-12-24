@@ -1294,6 +1294,7 @@ bool CaptureUnityCameraSnapshot(void* cam, EaiLiquidD3D::CameraSnapshot& out) {
  return true;
 }
 
+bool IsNpcBodyRenderActive();
 bool UpdateLiquidD3DCustom() {
  if (!EnsureLiquidD3DMarker(liquidState.d3dTriedLitRetry)) return false;
 
@@ -1327,7 +1328,7 @@ bool UpdateLiquidD3DCustom() {
   radius = std::max(0.5f, 0.5f * std::sqrt(dx * dx + dy * dy + dz * dz));
  }
  if (liquidState.fluidMesh.Empty()) {
-  SetD3DMarkerActive(false);
+  if (!IsNpcBodyRenderActive()) SetD3DMarkerActive(false);
   EaiLiquidD3D::ClearFrame();
   return true;
  }

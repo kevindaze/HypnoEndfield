@@ -1,5 +1,6 @@
 #pragma once
 #include "ejaculation_liquid.h"
+#include "npc_body_d3d11.h"
 #include "vr_math.h"
 #include <BetterEndfield/ThirdPartyModule.h>
 #include <cstdint>
@@ -85,6 +86,11 @@ inline bool VerifyCompileShaders(std::string&) { return true; }
 inline void SetDrawSkipRules(const std::vector<DrawSkipRule>&) {}
 inline void ClearDrawSkipRules() {}
 inline DrawSkipStats GetDrawSkipStats() { return {}; }
+inline void SetNpcBodyAsset(const EaiNpcBody::HwbAsset*) {}
+inline void ClearNpcBodyAsset() {}
+inline void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame&, const CameraSnapshot&, const PoseMath::Vector3&) {}
+inline void ClearNpcBodyFrame() {}
+inline EaiNpcBody::NpcBodyStats GetNpcBodyStats() { return {}; }
 #else
 bool Initialize(const BE_ThirdPartyHostV1* host, const char* moduleId);
 void Shutdown();
@@ -114,6 +120,15 @@ bool VerifyCompileShaders(std::string& outError);
 void SetDrawSkipRules(const std::vector<DrawSkipRule>& rules);
 void ClearDrawSkipRules();
 DrawSkipStats GetDrawSkipStats();
+
+// Universal skinned female NPC body renderer (shares the same D3D11 hook & marker pass).
+void SetNpcBodyAsset(const EaiNpcBody::HwbAsset* asset);
+void ClearNpcBodyAsset();
+void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame& frame,
+                         const CameraSnapshot& mainCam,
+                         const PoseMath::Vector3& lightDir);
+void ClearNpcBodyFrame();
+EaiNpcBody::NpcBodyStats GetNpcBodyStats();
 #endif
 
 } // namespace EaiLiquidD3D

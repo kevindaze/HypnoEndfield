@@ -125,6 +125,146 @@ float4 PSMain(VSOut i) : SV_TARGET {
 }
 )";
 
+// Universal HypnoWorker skinned female NPC body shader (HLSL 5.0):
+// GPU-skins 21 Bip001 bones per vertex, samples full-mip BC1 skin texture (sRGB->linear),
+// renders opaque with hardware depth write & Endfield-matched soft NPR toon skin shading.
+struct alignas(16) NpcBodyCBData {
+ float viewProj[16]{};
+ float camPos[4]{};
+ float lightDir[4]{}; // xyz = normalized key light dir, w = hdrBoost
+ float skinTint[4]{}; // rgb = tint, w = rimStrength
+ float bones[EaiNpcBody::kMaxBones * 16]{};
+};
+
+constexpr const char* kNpcBodyVsHlsl = R"(
+cbuffer NpcBodyCB : register(b0) {
+ column_major float4x4 gViewProj;
+ float4 gCamPos;
+ float4 gLightDir;
+ float4 gSkinTint;
+ column_major float4x4 gBones[24];
+};
+
+struct VSIn {
+ float3 pos  : POSITION;
+ float3 norm : NORMAL;
+ float2 uv   : TEXCOORD0;
+ uint4  bIdx : BLENDINDICES;
+ float4 wt   : BLENDWEIGHT;
+};
+
+struct VSOut {
+ float4 svPos    : SV_POSITION;
+ float3 worldPos : TEXCOORD0;
+ float3 worldNrm : TEXCOORD1;
+ float2 uv       : TEXCOORD2;
+};
+
+VSOut VSMain(VSIn i) {
+ float4x4 skin =
+  gBones[min(i.bIdx.x, 23u)] * i.wt.x +
+  gBones[min(i.bIdx.y, 23u)] * i.wt.y +
+  gBones[min(i.bIdx.z, 23u)] * i.wt.z +
+  gBones[min(i.bIdx.w, 23u)] * i.wt.w;
+ float4 wp = mul(skin, float4(i.pos, 1.0));
+ float3 wn = mul((float3x3)skin, i.norm);
+ VSOut o;
+ o.svPos = mul(gViewProj, wp);
+ o.worldPos = wp.xyz;
+ o.worldNrm = wn;
+ o.uv = i.uv;
+ return o;
+}
+)";
+
+constexpr const char* kNpcBodyPsHlsl = R"(
+cbuffer NpcBodyCB : register(b0) {
+ column_major float4x4 gViewProj;
+ float4 gCamPos;
+ float4 gLightDir;
+ float4 gSkinTint;
+ column_major float4x4 gBones[24];
+};
+Texture2D gSkinTex : register(t0);
+SamplerState gSkinSamp : register(s0);
+
+struct VSOut {
+ float4 svPos    : SV_POSITION;
+ float3 worldPos : TEXCOORD0;
+ float3 worldNrm : TEXCOORD1;
+ float2 uv       : TEXCOORD2;
+};
+
+float4 PSMain(VSOut i) : SV_TARGET {
+ float3 albedo = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
+ float3 N = normalize(i.worldNrm);
+ float3 V = normalize(gCamPos.xyz - i.worldPos);
+ if (dot(N, V) < 0.0) N = -N;
+ float3 L = normalize(gLightDir.xyz);
+ float3 H = normalize(L + V);
+
+ float halfL = dot(N, L) * 0.5 + 0.5;
+ float cel = smoothstep(0.32, 0.58, halfL);
+ float3 shadeColor = albedo * float3(0.82, 0.68, 0.66);
+ float3 litColor = albedo * float3(1.06, 1.02, 0.99);
+ float3 color = lerp(shadeColor, litColor, cel);
+
+ float NdotV = saturate(dot(N, V));
+ float rim = pow(saturate(1.0 - NdotV), 3.0) * gSkinTint.w;
+ color += albedo * rim;
+
+ float spec = pow(saturate(dot(N, H)), 28.0) * 0.06;
+ color += float3(spec, spec * 0.94, spec * 0.90);
+
+ return float4(color * gLightDir.w, 1.0);
+}
+)";
+
+struct NpcBodyGpuResources {
+ ID3D11Device* device = nullptr;
+ ID3D11VertexShader* vs = nullptr;
+ ID3D11PixelShader* ps = nullptr;
+ ID3D11InputLayout* il = nullptr;
+ ID3D11Buffer* cb = nullptr;
+ ID3D11Buffer* vb = nullptr;
+ ID3D11Buffer* ib = nullptr;
+ ID3D11Texture2D* tex = nullptr;
+ ID3D11ShaderResourceView* srv = nullptr;
+ ID3D11SamplerState* samp = nullptr;
+ ID3D11BlendState* blendOpaque = nullptr;
+ ID3D11DepthStencilState* dssRevZWrite = nullptr;
+ ID3D11DepthStencilState* dssStdZWrite = nullptr;
+ ID3D11RasterizerState* rsNoCull = nullptr;
+ uint32_t indexCount = 0;
+ uint32_t vertCount = 0;
+ uint64_t uploadedAssetGen = 0;
+ bool initFailed = false;
+
+ void ReleaseGeometry() {
+  if (vb) { vb->Release(); vb = nullptr; }
+  if (ib) { ib->Release(); ib = nullptr; }
+  if (srv) { srv->Release(); srv = nullptr; }
+  if (tex) { tex->Release(); tex = nullptr; }
+  indexCount = 0;
+  vertCount = 0;
+  uploadedAssetGen = 0;
+ }
+ void Release() {
+  ReleaseGeometry();
+  if (vs) { vs->Release(); vs = nullptr; }
+  if (ps) { ps->Release(); ps = nullptr; }
+  if (il) { il->Release(); il = nullptr; }
+  if (cb) { cb->Release(); cb = nullptr; }
+  if (samp) { samp->Release(); samp = nullptr; }
+  if (blendOpaque) { blendOpaque->Release(); blendOpaque = nullptr; }
+  if (dssRevZWrite) { dssRevZWrite->Release(); dssRevZWrite = nullptr; }
+  if (dssStdZWrite) { dssStdZWrite->Release(); dssStdZWrite = nullptr; }
+  if (rsNoCull) { rsNoCull->Release(); rsNoCull = nullptr; }
+  if (device) { device->Release(); device = nullptr; }
+  initFailed = false;
+ }
+};
+
 struct HookSlot {
  void* target = nullptr;
  uint64_t handle = 0;
@@ -219,6 +359,24 @@ struct State {
  std::atomic<uint32_t> drawLastStartIdx{0};
  std::atomic<int32_t> drawLastBaseVert{0};
  std::atomic<uint32_t> drawLastIbWidth{0};
+
+ // Universal skinned NPC body state
+ std::atomic_bool npcBodyActive{false};
+ std::atomic_bool npcBodyAssetReady{false};
+ std::atomic_bool npcBodyFaulted{false};
+ std::atomic<uint64_t> npcBodyDraws{0};
+ std::atomic<uint32_t> npcBodyLastVerts{0};
+ std::atomic<uint32_t> npcBodyLastIndices{0};
+ std::atomic<uint64_t> npcBodyAssetGen{0};
+ std::mutex npcBodyAssetMutex;
+ EaiNpcBody::HwbAsset npcBodyAsset;
+ std::mutex npcBodyFrameMutex;
+ EaiNpcBody::NpcBodyFrame npcBodyFrame;
+ CameraSnapshot npcBodyCam{};
+ PoseMath::Vector3 npcBodyLight{0.35f, 0.85f, 0.38f};
+ NpcBodyGpuResources npcBodyGpu{};
+ ID3DBlob* precompiledBodyVs = nullptr;
+ ID3DBlob* precompiledBodyPs = nullptr;
 } g;
 
 D3DCompileFn LoadD3DCompile() {
@@ -271,6 +429,256 @@ bool CompileShaderPair(ID3DBlob** outVs, ID3DBlob** outPs, std::string& outErr) 
  }
  if (errBlob) errBlob->Release();
  return true;
+}
+
+bool CompileNpcBodyShaderPair(ID3DBlob** outVs, ID3DBlob** outPs, std::string& outErr) {
+ *outVs = nullptr;
+ *outPs = nullptr;
+ auto compileFn = LoadD3DCompile();
+ if (!compileFn) { outErr = "d3dcompiler_47.dll unavailable"; return false; }
+ ID3DBlob* errBlob = nullptr;
+ HRESULT hr = compileFn(kNpcBodyVsHlsl, std::strlen(kNpcBodyVsHlsl), "EaiNpcBodyVS",
+                        nullptr, nullptr, "VSMain", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, outVs, &errBlob);
+ if (FAILED(hr) || !*outVs) {
+  outErr = "NpcBody VS failed";
+  if (errBlob) { outErr += ": "; outErr.append(static_cast<const char*>(errBlob->GetBufferPointer()), errBlob->GetBufferSize()); errBlob->Release(); }
+  return false;
+ }
+ if (errBlob) { errBlob->Release(); errBlob = nullptr; }
+ hr = compileFn(kNpcBodyPsHlsl, std::strlen(kNpcBodyPsHlsl), "EaiNpcBodyPS",
+                nullptr, nullptr, "PSMain", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, outPs, &errBlob);
+ if (FAILED(hr) || !*outPs) {
+  outErr = "NpcBody PS failed";
+  if (errBlob) { outErr += ": "; outErr.append(static_cast<const char*>(errBlob->GetBufferPointer()), errBlob->GetBufferSize()); errBlob->Release(); }
+  (*outVs)->Release(); *outVs = nullptr;
+  return false;
+ }
+ if (errBlob) errBlob->Release();
+ return true;
+}
+
+bool EnsureNpcBodyGpu(ID3D11Device* dev) {
+ if (!dev || !g.precompiledBodyVs || !g.precompiledBodyPs) return false;
+ if (g.npcBodyGpu.device != dev) g.npcBodyGpu.Release();
+ if (g.npcBodyGpu.initFailed) return false;
+ if (!g.npcBodyGpu.device) {
+  g.npcBodyGpu.device = dev;
+  g.npcBodyGpu.device->AddRef();
+  bool ok = SUCCEEDED(dev->CreateVertexShader(g.precompiledBodyVs->GetBufferPointer(), g.precompiledBodyVs->GetBufferSize(), nullptr, &g.npcBodyGpu.vs)) &&
+            SUCCEEDED(dev->CreatePixelShader(g.precompiledBodyPs->GetBufferPointer(), g.precompiledBodyPs->GetBufferSize(), nullptr, &g.npcBodyGpu.ps));
+  if (ok) {
+   const D3D11_INPUT_ELEMENT_DESC layout[]{
+    {"POSITION",     0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,  D3D11_INPUT_PER_VERTEX_DATA, 0},
+    {"NORMAL",       0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
+    {"TEXCOORD",     0, DXGI_FORMAT_R32G32_FLOAT,    0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0},
+    {"BLENDINDICES", 0, DXGI_FORMAT_R8G8B8A8_UINT,   0, 32, D3D11_INPUT_PER_VERTEX_DATA, 0},
+    {"BLENDWEIGHT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 36, D3D11_INPUT_PER_VERTEX_DATA, 0},
+   };
+   ok = SUCCEEDED(dev->CreateInputLayout(layout, 5, g.precompiledBodyVs->GetBufferPointer(), g.precompiledBodyVs->GetBufferSize(), &g.npcBodyGpu.il));
+  }
+  if (ok) {
+   D3D11_BUFFER_DESC cbd{};
+   cbd.ByteWidth = sizeof(NpcBodyCBData);
+   cbd.Usage = D3D11_USAGE_DYNAMIC;
+   cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+   cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+   ok = SUCCEEDED(dev->CreateBuffer(&cbd, nullptr, &g.npcBodyGpu.cb));
+  }
+  if (ok) {
+   D3D11_SAMPLER_DESC sd{};
+   sd.Filter = D3D11_FILTER_ANISOTROPIC;
+   sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+   sd.MaxAnisotropy = 4;
+   sd.MaxLOD = D3D11_FLOAT32_MAX;
+   ok = SUCCEEDED(dev->CreateSamplerState(&sd, &g.npcBodyGpu.samp));
+  }
+  if (ok) {
+   D3D11_BLEND_DESC bd{};
+   bd.RenderTarget[0].BlendEnable = FALSE;
+   bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
+   ok = SUCCEEDED(dev->CreateBlendState(&bd, &g.npcBodyGpu.blendOpaque));
+  }
+  if (ok) {
+   D3D11_DEPTH_STENCIL_DESC dsd{};
+   dsd.DepthEnable = TRUE;
+   dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+   dsd.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
+   ok = SUCCEEDED(dev->CreateDepthStencilState(&dsd, &g.npcBodyGpu.dssRevZWrite));
+   if (ok) {
+    dsd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+    ok = SUCCEEDED(dev->CreateDepthStencilState(&dsd, &g.npcBodyGpu.dssStdZWrite));
+   }
+  }
+  if (ok) {
+   D3D11_RASTERIZER_DESC rsd{};
+   rsd.FillMode = D3D11_FILL_SOLID;
+   rsd.CullMode = D3D11_CULL_NONE;
+   rsd.DepthClipEnable = TRUE;
+   ok = SUCCEEDED(dev->CreateRasterizerState(&rsd, &g.npcBodyGpu.rsNoCull));
+  }
+  if (!ok) { g.npcBodyGpu.Release(); g.npcBodyGpu.initFailed = true; return false; }
+ }
+ const uint64_t gen = g.npcBodyAssetGen.load(std::memory_order_acquire);
+ if (gen != 0 && g.npcBodyGpu.uploadedAssetGen != gen) {
+  g.npcBodyGpu.ReleaseGeometry();
+  std::lock_guard lock(g.npcBodyAssetMutex);
+  const auto& a = g.npcBodyAsset;
+  if (!a.Valid()) return false;
+  D3D11_BUFFER_DESC vbd{};
+  vbd.ByteWidth = UINT(a.vertices.size() * sizeof(EaiNpcBody::HwbVertex));
+  vbd.Usage = D3D11_USAGE_IMMUTABLE;
+  vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+  D3D11_SUBRESOURCE_DATA vinit{a.vertices.data(), 0, 0};
+  D3D11_BUFFER_DESC ibd{};
+  ibd.ByteWidth = UINT(a.indices.size() * sizeof(uint16_t));
+  ibd.Usage = D3D11_USAGE_IMMUTABLE;
+  ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+  D3D11_SUBRESOURCE_DATA iinit{a.indices.data(), 0, 0};
+  bool ok = SUCCEEDED(dev->CreateBuffer(&vbd, &vinit, &g.npcBodyGpu.vb)) &&
+            SUCCEEDED(dev->CreateBuffer(&ibd, &iinit, &g.npcBodyGpu.ib));
+  if (ok) {
+   // Upload BC1/DXT1 texture with full mip chain matching bytes in HwbAsset
+   std::vector<D3D11_SUBRESOURCE_DATA> mips;
+   size_t offset = 0;
+   uint32_t mw = a.header.texWidth, mh = a.header.texHeight;
+   while (mw >= 1 && mh >= 1) {
+    const uint32_t bw = (mw + 3u) / 4u;
+    const uint32_t bh = (mh + 3u) / 4u;
+    const uint32_t pitch = bw * 8u;
+    const uint32_t sz = pitch * bh;
+    if (offset + sz > a.texBytes.size()) break;
+    D3D11_SUBRESOURCE_DATA sd{};
+    sd.pSysMem = a.texBytes.data() + offset;
+    sd.SysMemPitch = pitch;
+    mips.push_back(sd);
+    offset += sz;
+    if (mw == 1 && mh == 1) break;
+    mw = (mw > 1) ? (mw >> 1) : 1;
+    mh = (mh > 1) ? (mh >> 1) : 1;
+   }
+   D3D11_TEXTURE2D_DESC td{};
+   td.Width = a.header.texWidth;
+   td.Height = a.header.texHeight;
+   td.MipLevels = UINT(mips.size());
+   td.ArraySize = 1;
+   td.Format = DXGI_FORMAT_BC1_UNORM_SRGB;
+   td.SampleDesc.Count = 1;
+   td.Usage = D3D11_USAGE_IMMUTABLE;
+   td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+   ok = !mips.empty() &&
+        SUCCEEDED(dev->CreateTexture2D(&td, mips.data(), &g.npcBodyGpu.tex)) &&
+        SUCCEEDED(dev->CreateShaderResourceView(g.npcBodyGpu.tex, nullptr, &g.npcBodyGpu.srv));
+  }
+  if (!ok) { g.npcBodyGpu.ReleaseGeometry(); return false; }
+  g.npcBodyGpu.vertCount = UINT(a.vertices.size());
+  g.npcBodyGpu.indexCount = UINT(a.indices.size());
+  g.npcBodyGpu.uploadedAssetGen = gen;
+ }
+ return g.npcBodyGpu.vb && g.npcBodyGpu.ib && g.npcBodyGpu.srv && g.npcBodyGpu.indexCount >= 3;
+}
+
+void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
+                            DrawIndexedFn realDrawIndexed,
+                            const EaiNpcBody::NpcBodyFrame& frame,
+                            const CameraSnapshot& cam,
+                            const PoseMath::Vector3& lightDir,
+                            bool isHdr) {
+ __try {
+  if (!ctx || !realDrawIndexed || !frame.active || !cam.valid) return;
+  ID3D11DepthStencilState* origDss = nullptr; UINT origStencilRef = 0;
+  ctx->OMGetDepthStencilState(&origDss, &origStencilRef);
+  bool reverseZ = true;
+  if (origDss) {
+   D3D11_DEPTH_STENCIL_DESC dd{}; origDss->GetDesc(&dd);
+   reverseZ = (dd.DepthFunc == D3D11_COMPARISON_GREATER || dd.DepthFunc == D3D11_COMPARISON_GREATER_EQUAL);
+  }
+  ID3D11RasterizerState* origRs = nullptr;
+  ctx->RSGetState(&origRs);
+  bool flipY = true;
+  if (origRs) {
+   D3D11_RASTERIZER_DESC rd{}; origRs->GetDesc(&rd);
+   flipY = (rd.CullMode != D3D11_CULL_NONE) ? (rd.FrontCounterClockwise != FALSE) : true;
+  }
+  ID3D11VertexShader* origVs = nullptr; ID3D11PixelShader* origPs = nullptr;
+  ID3D11GeometryShader* origGs = nullptr; ID3D11HullShader* origHs = nullptr; ID3D11DomainShader* origDs = nullptr;
+  ID3D11InputLayout* origIl = nullptr; D3D11_PRIMITIVE_TOPOLOGY origTopo = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+  ID3D11Buffer* origVb = nullptr; UINT origVbStride = 0, origVbOffset = 0;
+  ID3D11Buffer* origIb = nullptr; DXGI_FORMAT origIbFmt = DXGI_FORMAT_UNKNOWN; UINT origIbOffset = 0;
+  ID3D11Buffer* origVsCb = nullptr; ID3D11Buffer* origPsCb = nullptr;
+  ID3D11ShaderResourceView* origSrv = nullptr; ID3D11SamplerState* origSamp = nullptr;
+  ID3D11BlendState* origBlend = nullptr; float origBlendFactor[4]{}; UINT origSampleMask = 0xFFFFFFFFu;
+  ctx->VSGetShader(&origVs, nullptr, nullptr); ctx->PSGetShader(&origPs, nullptr, nullptr);
+  ctx->GSGetShader(&origGs, nullptr, nullptr); ctx->HSGetShader(&origHs, nullptr, nullptr); ctx->DSGetShader(&origDs, nullptr, nullptr);
+  ctx->IAGetInputLayout(&origIl); ctx->IAGetPrimitiveTopology(&origTopo);
+  ctx->IAGetVertexBuffers(0, 1, &origVb, &origVbStride, &origVbOffset);
+  ctx->IAGetIndexBuffer(&origIb, &origIbFmt, &origIbOffset);
+  ctx->VSGetConstantBuffers(0, 1, &origVsCb); ctx->PSGetConstantBuffers(0, 1, &origPsCb);
+  ctx->PSGetShaderResources(0, 1, &origSrv); ctx->PSGetSamplers(0, 1, &origSamp);
+  ctx->OMGetBlendState(&origBlend, origBlendFactor, &origSampleMask);
+
+  ID3D11Device* dev = nullptr;
+  ctx->GetDevice(&dev);
+  if (dev) {
+   if (EnsureNpcBodyGpu(dev)) {
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (SUCCEEDED(ctx->Map(g.npcBodyGpu.cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)) && mapped.pData) {
+     auto* cb = static_cast<NpcBodyCBData*>(mapped.pData);
+     const auto gpuVp = BuildGpuViewProj(cam.view, cam.proj, reverseZ, flipY);
+     std::memcpy(cb->viewProj, gpuVp.m, sizeof(gpuVp.m));
+     cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = 1.f;
+     cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.0f : 0.72f;
+     cb->skinTint[0] = frame.skinTint[0]; cb->skinTint[1] = frame.skinTint[1]; cb->skinTint[2] = frame.skinTint[2]; cb->skinTint[3] = frame.rimStrength;
+     std::memcpy(cb->bones, frame.skinMatrices.data(), sizeof(cb->bones));
+     ctx->Unmap(g.npcBodyGpu.cb, 0);
+
+     const UINT stride = sizeof(EaiNpcBody::HwbVertex);
+     const UINT offset = 0;
+     ctx->IASetInputLayout(g.npcBodyGpu.il);
+     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+     ctx->IASetVertexBuffers(0, 1, &g.npcBodyGpu.vb, &stride, &offset);
+     ctx->IASetIndexBuffer(g.npcBodyGpu.ib, DXGI_FORMAT_R16_UINT, 0);
+     ctx->VSSetShader(g.npcBodyGpu.vs, nullptr, 0);
+     ctx->PSSetShader(g.npcBodyGpu.ps, nullptr, 0);
+     ctx->GSSetShader(nullptr, nullptr, 0); ctx->HSSetShader(nullptr, nullptr, 0); ctx->DSSetShader(nullptr, nullptr, 0);
+     ctx->VSSetConstantBuffers(0, 1, &g.npcBodyGpu.cb);
+     ctx->PSSetConstantBuffers(0, 1, &g.npcBodyGpu.cb);
+     ctx->PSSetShaderResources(0, 1, &g.npcBodyGpu.srv);
+     ctx->PSSetSamplers(0, 1, &g.npcBodyGpu.samp);
+     const float bf[4]{0.f, 0.f, 0.f, 0.f};
+     ctx->OMSetBlendState(g.npcBodyGpu.blendOpaque, bf, 0xFFFFFFFFu);
+     ctx->OMSetDepthStencilState(reverseZ ? g.npcBodyGpu.dssRevZWrite : g.npcBodyGpu.dssStdZWrite, 0);
+     ctx->RSSetState(g.npcBodyGpu.rsNoCull);
+
+     realDrawIndexed(ctx, g.npcBodyGpu.indexCount, 0, 0);
+     g.npcBodyDraws.fetch_add(1, std::memory_order_relaxed);
+     g.npcBodyLastVerts.store(g.npcBodyGpu.vertCount, std::memory_order_relaxed);
+     g.npcBodyLastIndices.store(g.npcBodyGpu.indexCount, std::memory_order_relaxed);
+    }
+   }
+   dev->Release();
+  }
+
+  ctx->VSSetShader(origVs, nullptr, 0); ctx->PSSetShader(origPs, nullptr, 0);
+  ctx->GSSetShader(origGs, nullptr, 0); ctx->HSSetShader(origHs, nullptr, 0); ctx->DSSetShader(origDs, nullptr, 0);
+  ctx->IASetInputLayout(origIl); ctx->IASetPrimitiveTopology(origTopo);
+  ctx->IASetVertexBuffers(0, 1, &origVb, &origVbStride, &origVbOffset);
+  ctx->IASetIndexBuffer(origIb, origIbFmt, origIbOffset);
+  ctx->VSSetConstantBuffers(0, 1, &origVsCb); ctx->PSSetConstantBuffers(0, 1, &origPsCb);
+  ctx->PSSetShaderResources(0, 1, &origSrv); ctx->PSSetSamplers(0, 1, &origSamp);
+  ctx->OMSetBlendState(origBlend, origBlendFactor, origSampleMask);
+  ctx->OMSetDepthStencilState(origDss, origStencilRef);
+  ctx->RSSetState(origRs);
+
+  if (origVs) origVs->Release(); if (origPs) origPs->Release();
+  if (origGs) origGs->Release(); if (origHs) origHs->Release(); if (origDs) origDs->Release();
+  if (origIl) origIl->Release(); if (origVb) origVb->Release(); if (origIb) origIb->Release();
+  if (origVsCb) origVsCb->Release(); if (origPsCb) origPsCb->Release();
+  if (origSrv) origSrv->Release(); if (origSamp) origSamp->Release();
+  if (origBlend) origBlend->Release(); if (origDss) origDss->Release(); if (origRs) origRs->Release();
+ } __except (EXCEPTION_EXECUTE_HANDLER) {
+  g.npcBodyFaulted.store(true, std::memory_order_release);
+  g.npcBodyActive.store(false, std::memory_order_release);
+ }
 }
 
 constexpr size_t kFixedVbCapacity = 32768;
@@ -433,7 +841,8 @@ bool SafeMatchesMarkerDraw(ID3D11DeviceContext* ctx,
 }
 
 bool MatchesMarkerDraw(ID3D11DeviceContext* ctx, UINT indexCount) {
- if (g.faulted.load(std::memory_order_acquire) || !g.active.load(std::memory_order_acquire)) return false;
+ if (g.faulted.load(std::memory_order_acquire) ||
+     (!g.active.load(std::memory_order_acquire) && !g.npcBodyActive.load(std::memory_order_acquire))) return false;
  const uint32_t expectedIdx = g.markerIndexCount.load(std::memory_order_relaxed);
  if (expectedIdx == 0 || indexCount != expectedIdx) return false;
 
@@ -654,6 +1063,24 @@ void RenderCustomLiquid(ID3D11DeviceContext* ctx, DrawIndexedFn realDrawIndexed)
  bool isHdr = false;
  if (!SafeInspectPassTargets(ctx, &rtvDesc, &dsvDesc, &vp, &numVp, &isHdr)) return;
 
+ // Render opaque skinned female NPC body FIRST (writes hardware depth).
+ if (g.npcBodyActive.load(std::memory_order_acquire) && !g.npcBodyFaulted.load(std::memory_order_acquire)) {
+  EaiNpcBody::NpcBodyFrame bFrame{};
+  CameraSnapshot bCam{};
+  PoseMath::Vector3 bLight{0.35f, 0.85f, 0.38f};
+  {
+   std::lock_guard lock(g.npcBodyFrameMutex);
+   bFrame = g.npcBodyFrame;
+   bCam = g.npcBodyCam;
+   bLight = g.npcBodyLight;
+  }
+  if (bFrame.active && bCam.valid) {
+   std::lock_guard gpuLock(g.gpuMutex);
+   SafeExecuteNpcBodyDraw(ctx, realDrawIndexed, bFrame, bCam, bLight, isHdr);
+  }
+ }
+
+ if (!g.active.load(std::memory_order_acquire)) return;
  std::vector<EjaculationLiquid::FluidVertex> localVerts;
  std::vector<uint32_t> localIndices;
  CameraSnapshot cam{};
@@ -863,6 +1290,17 @@ bool Initialize(const BE_ThirdPartyHostV1* host, const char* moduleId) {
   g.precompiledVs = vsBlob;
   g.precompiledPs = psBlob;
  }
+ if (!g.precompiledBodyVs || !g.precompiledBodyPs) {
+  ID3DBlob* bvs = nullptr;
+  ID3DBlob* bps = nullptr;
+  std::string bErr;
+  if (CompileNpcBodyShaderPair(&bvs, &bps, bErr)) {
+   if (g.precompiledBodyVs) g.precompiledBodyVs->Release();
+   if (g.precompiledBodyPs) g.precompiledBodyPs->Release();
+   g.precompiledBodyVs = bvs;
+   g.precompiledBodyPs = bps;
+  }
+ }
 
  const auto addrs = ResolveSystemD3D11DrawAddrs();
  if (!addrs.drawImm) return false;
@@ -930,10 +1368,15 @@ void Shutdown() {
  g.hookReady = false;
  {
   std::lock_guard gpuLock(g.gpuMutex);
+  g.npcBodyGpu.Release();
   g.gpu.Release();
   if (g.precompiledVs) { g.precompiledVs->Release(); g.precompiledVs = nullptr; }
   if (g.precompiledPs) { g.precompiledPs->Release(); g.precompiledPs = nullptr; }
+  if (g.precompiledBodyVs) { g.precompiledBodyVs->Release(); g.precompiledBodyVs = nullptr; }
+  if (g.precompiledBodyPs) { g.precompiledBodyPs->Release(); g.precompiledBodyPs = nullptr; }
  }
+ ClearNpcBodyFrame();
+ ClearNpcBodyAsset();
 }
 
 bool IsHookReady() {
@@ -1041,6 +1484,55 @@ DrawSkipStats GetDrawSkipStats() {
  st.lastStartIdx = g.drawLastStartIdx.load(std::memory_order_relaxed);
  st.lastBaseVert = g.drawLastBaseVert.load(std::memory_order_relaxed);
  st.lastIbWidth = g.drawLastIbWidth.load(std::memory_order_relaxed);
+ return st;
+}
+
+void SetNpcBodyAsset(const EaiNpcBody::HwbAsset* asset) {
+ {
+  std::lock_guard lock(g.npcBodyAssetMutex);
+  if (asset && asset->Valid()) {
+   g.npcBodyAsset = *asset;
+   g.npcBodyAssetReady.store(true, std::memory_order_release);
+   g.npcBodyAssetGen.fetch_add(1, std::memory_order_release);
+  } else {
+   g.npcBodyAsset = {};
+   g.npcBodyAssetReady.store(false, std::memory_order_release);
+   g.npcBodyAssetGen.store(0, std::memory_order_release);
+  }
+ }
+ g.npcBodyFaulted.store(false, std::memory_order_release);
+}
+
+void ClearNpcBodyAsset() {
+ SetNpcBodyAsset(nullptr);
+}
+
+void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame& frame,
+                         const CameraSnapshot& mainCam,
+                         const PoseMath::Vector3& lightDir) {
+ {
+  std::lock_guard lock(g.npcBodyFrameMutex);
+  g.npcBodyFrame = frame;
+  g.npcBodyCam = mainCam;
+  g.npcBodyLight = lightDir;
+ }
+ g.npcBodyActive.store(frame.active && mainCam.valid && g.npcBodyAssetReady.load(std::memory_order_acquire),
+                       std::memory_order_release);
+}
+
+void ClearNpcBodyFrame() {
+ g.npcBodyActive.store(false, std::memory_order_release);
+ std::lock_guard lock(g.npcBodyFrameMutex);
+ g.npcBodyFrame.active = false;
+}
+
+EaiNpcBody::NpcBodyStats GetNpcBodyStats() {
+ EaiNpcBody::NpcBodyStats st{};
+ st.assetReady = g.npcBodyAssetReady.load(std::memory_order_acquire);
+ st.faulted = g.npcBodyFaulted.load(std::memory_order_acquire);
+ st.drawsRendered = g.npcBodyDraws.load(std::memory_order_relaxed);
+ st.lastVerts = g.npcBodyLastVerts.load(std::memory_order_relaxed);
+ st.lastIndices = g.npcBodyLastIndices.load(std::memory_order_relaxed);
  return st;
 }
 
