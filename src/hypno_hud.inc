@@ -356,8 +356,17 @@ void DrawMeterCard(Gdiplus::Graphics& g, float x, float y, float w, float h,
 }
 
 std::wstring TargetLabel() {
- if (snapshot.draftTarget.empty()) return L"未偵測角色";
+ if (!snapshot.hypnoLockedName.empty()) {
+  if (snapshot.hypnoLockedIsNpc) return Wide(snapshot.hypnoLockedName);
+  return EaiLanguage::Translate(Wide(snapshot.hypnoLockedName));
+ }
+ if (snapshot.draftTarget.empty()) return L"未鎖定目標";
  return EaiLanguage::Translate(Wide(CharacterNames::Name(snapshot.draftTarget)));
+}
+
+std::wstring AimTargetLabel() {
+ if (!snapshot.aimHasTarget) return L"範圍內無目標";
+ return (snapshot.aimIsNpc ? L"[NPC] " : L"") + Wide(snapshot.aimTargetName);
 }
 
 int FemaleCount() {
@@ -732,31 +741,39 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
   if (phoneTab == 0) {
    DrawStr(g, L"催眠アプリ", 18.f, y, float(w - 36), 24.f, 16.f, kTextMain, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
    y += 26.f;
-   // Target pill inside phone
-   FillRound(g, 18.f, y, float(w - 36), 28.f, 8.f, C(190, 48, 28, 66), &kBorderSoft, 1.f);
-   DrawStr(g, TargetLabel(), 26.f, y, 136.f, 28.f, 12.f, kTextMain, Gdiplus::FontStyleBold);
+   const bool canCast = snapshot.aimHasTarget;
+   const float showDepth = canCast ? snapshot.aimTargetDepth : 0.f;
+   const bool targetHypnotized = canCast && showDepth >= 20.f;
+   // Target pill inside phone strictly reflects the character inside the camera reticle!
+   const Gdiplus::Color pillRim = canCast ? (snapshot.aimIsNpc ? kCyan : kPink) : kBorderSoft;
+   FillRound(g, 18.f, y, float(w - 36), 28.f, 8.f, C(190, 48, 28, 66), &pillRim, 1.f);
+   DrawStr(g, AimTargetLabel(), 26.f, y, 146.f, 28.f, 11.5f, canCast ? kTextMain : kTextDim, Gdiplus::FontStyleBold);
    wchar_t pctBuf[24]{};
-   swprintf_s(pctBuf, L"%.0f%%", snapshot.hypnoDepth);
-   DrawStr(g, pctBuf, float(w - 78), y, 52.f, 28.f, 12.f, hypnotized ? kPink : kTextMuted, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentFar);
+   if (canCast) swprintf_s(pctBuf, L"%.0f%%", showDepth);
+   else wcscpy_s(pctBuf, L"--");
+   DrawStr(g, pctBuf, float(w - 70), y, 44.f, 28.f, 12.f, targetHypnotized ? kPink : kTextMuted, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentFar);
    y += 34.f;
 
-   // Hero animated hypnotic spiral (clickable!)
+   // Hero animated hypnotic spiral (only glows & casts when a valid target is inside reticle!)
    const float spR = std::clamp(float(h - 332) * 0.5f, 52.f, 70.f);
    const float spCx = float(w) * 0.5f;
    const float spCy = y + spR + 4.f;
-   DrawSpiral(g, spCx, spCy, spR, spiralAngle, spiralPulse, hypnotized);
-   AddHit(sf, spCx - spR, spCy - spR, spR * 2.f, spR * 2.f, CmdCastHypno, 0, HitSpiral);
+   DrawSpiral(g, spCx, spCy, spR, spiralAngle, canCast ? spiralPulse : 0.f, targetHypnotized);
+   if (canCast) AddHit(sf, spCx - spR, spCy - spR, spR * 2.f, spR * 2.f, CmdCastHypno, 0, HitSpiral);
    y = spCy + spR + 8.f;
 
    // Status line + depth bar
-   const std::wstring stTxt = hypnotized
-    ? (L"催眠中（" + ActiveModeName() + L"）· " + Wide(snapshot.hypnoStageName))
-    : L"點擊漩渦或下方按鈕發動催眠";
-   DrawStr(g, stTxt, 16.f, y, float(w - 32), 20.f, 11.5f, hypnotized ? C(255, 255, 210, 236) : kTextMuted,
+   const std::wstring stTxt = !canCast
+    ? L"請將鏡頭對準女角或 NPC"
+    : targetHypnotized
+       ? (L"催眠中（" + ActiveModeName() + L"）· " + std::to_wstring(int(std::lround(showDepth))) + L"%")
+       : L"已對準目標 · 點擊發動催眠";
+   DrawStr(g, stTxt, 16.f, y, float(w - 32), 20.f, 11.5f,
+           !canCast ? kTextDim : targetHypnotized ? C(255, 255, 210, 236) : kPinkGlow,
            Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
    y += 22.f;
    FillRound(g, 22.f, y, float(w - 44), 5.f, 2.5f, C(210, 62, 34, 72));
-   const float df = std::clamp(snapshot.hypnoDepth / 100.f, 0.f, 1.f);
+   const float df = std::clamp(showDepth / 100.f, 0.f, 1.f);
    if (df > 0.01f) FillRound(g, 22.f, y, std::max(5.f, float(w - 44) * df), 5.f, 2.5f, kPink);
    y += 12.f;
 
@@ -770,9 +787,12 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
    y += 66.f;
    const float m2 = (float(w - 36) - 6.f) * 0.5f;
 
-   // Primary cast CTA
+   // Primary cast CTA (disabled when no valid target is inside camera range/reticle!)
+   const std::wstring castLbl = !canCast
+    ? L"範圍內無目標"
+    : targetHypnotized ? L"強化催眠" : L"發動催眠";
    DrawButton(g, sf, 18.f, y, float(w - 36), 38.f,
-              hypnotized ? L"重新強化催眠" : L"發動催眠", CmdCastHypno, 0, true, false, false, 14.f, false, 10.f);
+              castLbl, CmdCastHypno, 0, canCast, false, false, 13.5f, !canCast, 10.f);
    y += 46.f;
 
    // Footer: Archetype + Lower phone
@@ -988,10 +1008,15 @@ void RenderAim(int originX, int originY, int clientW, int clientH) {
  g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
  g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
 
- const bool hypnotized = snapshot.hypnoDepth >= 20.f;
- const float pulse = spiralPulse;
- const Gdiplus::Color accent = hypnotized ? C(230, 255, 118, 190) : C(210, 232, 108, 212);
- const Gdiplus::Color glow   = C(BYTE(std::min(150.f, 48.f + pulse * 90.f)), 244, 96, 198);
+ const bool hasAim = snapshot.aimHasTarget;
+ const bool targetHypno = hasAim && snapshot.aimTargetDepth >= 20.f;
+ const float pulse = hasAim ? spiralPulse : 0.f;
+ const Gdiplus::Color accent = hasAim
+  ? (targetHypno ? C(235, 255, 118, 190) : (snapshot.aimIsNpc ? C(225, 108, 211, 255) : C(225, 232, 108, 212)))
+  : C(145, 138, 124, 156);
+ const Gdiplus::Color glow = hasAim
+  ? C(BYTE(std::min(150.f, 54.f + pulse * 90.f)), 244, 96, 198)
+  : C(42, 132, 118, 148);
 
  // Outer subtle viewfinder border glow
  FillRound(g, 8.f, 8.f, float(w - 16), float(h - 16), 14.f,
@@ -1026,37 +1051,43 @@ void RenderAim(int originX, int originY, int clientW, int clientH) {
  const float cx = float(w) * 0.5f;
  const float cy = float(h) * 0.48f;
  const float rr = 58.f + pulse * 18.f;
- Gdiplus::Pen ringPen(C(195, 244, 118, 204), hypnotized ? 2.2f : 1.7f);
+ Gdiplus::Pen ringPen(hasAim ? C(210, 244, 118, 204) : C(115, 168, 152, 184), targetHypno ? 2.2f : 1.7f);
  for (int a = 0; a < 4; ++a) {
-  const float startDeg = spiralAngle * 57.29578f * 0.55f + float(a) * 90.f;
+  const float startDeg = spiralAngle * 57.29578f * (hasAim ? 0.55f : 0.25f) + float(a) * 90.f;
   g.DrawArc(&ringPen, cx - rr, cy - rr, rr * 2.f, rr * 2.f, startDeg, 58.f);
  }
  const float rInner = 34.f + pulse * 10.f;
- Gdiplus::Pen innerPen(C(145, 198, 128, 255), 1.4f);
+ Gdiplus::Pen innerPen(hasAim ? C(165, 198, 128, 255) : C(85, 146, 134, 162), 1.4f);
  for (int a = 0; a < 3; ++a) {
-  const float startDeg = -spiralAngle * 57.29578f * 0.85f + float(a) * 120.f;
+  const float startDeg = -spiralAngle * 57.29578f * (hasAim ? 0.85f : 0.35f) + float(a) * 120.f;
   g.DrawArc(&innerPen, cx - rInner, cy - rInner, rInner * 2.f, rInner * 2.f, startDeg, 74.f);
  }
  // Subtle inner crosshair ticks around center
- Gdiplus::Pen chPen(C(210, 255, 198, 232), 1.5f);
+ Gdiplus::Pen chPen(hasAim ? C(225, 255, 198, 232) : C(125, 184, 172, 196), 1.5f);
  g.DrawLine(&chPen, cx - 18.f, cy, cx - 6.f, cy);
  g.DrawLine(&chPen, cx + 6.f, cy, cx + 18.f, cy);
  g.DrawLine(&chPen, cx, cy - 18.f, cx, cy - 6.f);
  g.DrawLine(&chPen, cx, cy + 6.f, cx, cy + 18.f);
- Gdiplus::SolidBrush cDot(C(235, 255, 134, 214));
+ Gdiplus::SolidBrush cDot(hasAim ? C(245, 255, 134, 214) : C(155, 176, 160, 184));
  g.FillEllipse(&cDot, cx - 2.5f, cy - 2.5f, 5.f, 5.f);
 
  // Bottom-center target lock banner
- const float bw = std::min(float(w - 56), 278.f);
+ const float bw = std::min(float(w - 40), 306.f);
  const float bx = (float(w) - bw) * 0.5f;
  const float by = float(h - 48);
- FillRound(g, bx, by, bw, 28.f, 8.f, C(196, 26, 14, 38), &accent, 1.1f);
- const std::wstring aimTxt = snapshot.npcBodyLocked
-  ? (L"● 已鎖定路人 · " + Wide(snapshot.npcBodyStatus))
-  : (hypnotized
-     ? (L"● 已捕獲目標：" + TargetLabel() + L" · " + std::to_wstring(int(std::lround(snapshot.hypnoDepth))) + L"%")
-     : (L"◎ 瞄準目標：" + TargetLabel() + L"（點右側漩渦催眠）"));
- DrawStr(g, aimTxt, bx + 10.f, by, bw - 20.f, 28.f, 11.f, C(255, 255, 230, 246), Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
+ FillRound(g, bx, by, bw, 28.f, 8.f, C(204, 24, 14, 34), &accent, 1.1f);
+ wchar_t aimBuf[160]{};
+ if (hasAim) {
+  if (targetHypno) {
+   swprintf_s(aimBuf, L"● 已對準：%s (%.1fm) · 催眠 %.0f%%", AimTargetLabel().c_str(), snapshot.aimDistanceM, snapshot.aimTargetDepth);
+  } else {
+   swprintf_s(aimBuf, L"● 已對準：%s (%.1fm)（點右側漩渦催眠）", AimTargetLabel().c_str(), snapshot.aimDistanceM);
+  }
+ } else {
+  const std::wstring miss = snapshot.aimStatus.empty() ? L"範圍內無目標 · 請將鏡頭對準角色" : Wide(snapshot.aimStatus);
+  swprintf_s(aimBuf, L"○ %s", miss.c_str());
+ }
+ DrawStr(g, aimBuf, bx + 10.f, by, bw - 20.f, 28.f, 11.f, hasAim ? C(255, 255, 232, 248) : kTextMuted, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
 
  const int sx = originX + (clientW - w) / 2;
  const int sy = originY + std::max(68, (clientH - h) / 2 - 6);
@@ -1255,7 +1286,7 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   case CmdSetWeakPoint: execute({Action::HypnoConfig, 1}); break;
   case CmdHypnoMode: execute({Action::HypnoMode, hit.param}); break;
   case CmdCastHypno:
-   spiralPulse = 1.f;
+   if (snapshot.aimHasTarget) spiralPulse = 1.f;
    execute({Action::HypnoAction, 0, float(snapshot.hypnoWeakPoint)});
    break;
   case CmdSnapRelease:

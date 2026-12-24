@@ -2,13 +2,44 @@
 // to EAI's live expression driver (ahegao.settings) and paired animation playback.
 
 HypnoEndfield::SessionState hypnoSession;
+std::map<std::string, HypnoEndfield::SessionState> hypnoSessionsByKey;
+std::string hypnoLockedKey;
+std::string hypnoLockedName;
+bool hypnoLockedIsNpc = false;
 bool hypnoFreeUnlock = false;
 std::string hypnoActivePosition = "seijoui";
 std::string hypnoActivePhase = "Weak";
 std::string hypnoLastVoice = "re_reply_01";
-std::string hypnoStatus = "催眠互動就緒（先「連接遊戲入口」，再點行動或體位即可遊玩）";
+std::string hypnoStatus = "催眠相機就緒（請將鏡頭對準女角或 NPC 再發動催眠）";
 HypnoEndfield::Stage hypnoLastSyncedStage = HypnoEndfield::Stage::Awake;
 bool hypnoExpressionLinked = false;
+
+inline float HypnoDepthForKey(const std::string& key) {
+ if (key.empty()) return 0.f;
+ if (key == hypnoLockedKey) return hypnoSession.depth;
+ auto it = hypnoSessionsByKey.find(key);
+ return it != hypnoSessionsByKey.end() ? it->second.depth : 0.f;
+}
+
+inline void SwitchHypnoTarget(const std::string& key, const std::string& displayName, bool isNpc) {
+ if (key.empty()) return;
+ if (!hypnoLockedKey.empty() && hypnoLockedKey != key) {
+  hypnoSessionsByKey[hypnoLockedKey] = hypnoSession;
+ }
+ hypnoLockedKey = key;
+ hypnoLockedName = displayName;
+ hypnoLockedIsNpc = isNpc;
+ auto it = hypnoSessionsByKey.find(key);
+ if (it != hypnoSessionsByKey.end()) {
+  hypnoSession = it->second;
+ } else {
+  const auto curMode = hypnoSession.activeMode;
+  hypnoSession = HypnoEndfield::SessionState{};
+  hypnoSession.activeMode = curMode;
+  hypnoSessionsByKey[key] = hypnoSession;
+ }
+ hypnoExpressionLinked = false;
+}
 
 std::string FindHypnoPairId(const std::string& key, const std::string& phase) {
  std::string lowerPhase = phase;
@@ -52,6 +83,7 @@ void PumpHypnosis(float dt) {
  if (!hypnoExpressionLinked && hypnoSession.depth <= 0.0f) return;
  const auto before = hypnoSession.CurrentStage();
  hypnoSession.Tick(dt);
+ if (!hypnoLockedKey.empty()) hypnoSessionsByKey[hypnoLockedKey] = hypnoSession;
  const auto after = hypnoSession.CurrentStage();
  if (after != before) {
   SyncHypnoExpression(true);

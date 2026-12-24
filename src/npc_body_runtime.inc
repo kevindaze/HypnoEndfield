@@ -28,7 +28,22 @@ struct NpcBodyState {
  bool active = false;
  bool drawLogged = false;
  std::string status = "尚未鎖定路人 NPC";
+ bool castPending = false;
+ int castWeakPoint = 0;
 } npcBody;
+
+struct HypnoAimTargetState {
+ bool hasTarget = false;
+ bool isNpc = false;
+ float distanceM = 0.f;
+ std::string targetKey;
+ std::string displayName;
+ std::string status = "範圍內無目標 · 請將鏡頭對準角色";
+ std::unique_ptr<Pins> pins;
+ void* targetGo = nullptr;
+ ULONGLONG lastScanAt = 0;
+ ULONGLONG lastDiagLogAt = 0;
+} hypnoAim;
 
 namespace NpcMat {
 inline void Identity(float out[16]) {
@@ -326,73 +341,316 @@ bool BindNpcBodyGo(void* go) {
  return true;
 }
 
-bool LockNearestScreenNpc() {
- if (!hook || !animator.type_object) {
-  npcBody.status = "遊戲入口尚未連接";
+namespace NpcMat {
+inline std::string CleanNpcDisplayName(const std::string& raw) {
+ std::string s = raw;
+ const auto clonePos = s.find("(Clone)");
+ if (clonePos != std::string::npos) s.resize(clonePos);
+ while (!s.empty() && (s.back() == ' ' || s.back() == '_')) s.pop_back();
+ if (s.empty()) s = "路人 NPC";
+ if (s.size() > 28) s.resize(28);
+ return s;
+}
+inline bool LooksLikeCharacterName(const std::string& lower) {
+ static const char* kKeys[]{
+  "npc", "chr_", "civil", "worker", "girl", "woman", "lady", "man", "male", "female",
+  "citizen", "resident", "guard", "staff", "vendor", "merchant", "student", "postmodel",
+  "avatar", "human", "villager", "endmin", "pelica"
+ };
+ for (const char* k : kKeys) if (lower.find(k) != std::string::npos) return true;
+ return false;
+}
+} // namespace NpcMat
+
+// Scans squad operators AND Valley IV / street NPCs (both Animator and NPCCPUAnimator/SkinnedMeshRenderer roots)
+// and locks ONLY onto the closest valid character inside the camera reticle cone & range.
+bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
+ const ULONGLONG now = GetTickCount64();
+ if (!force && hypnoAim.lastScanAt && now >= hypnoAim.lastScanAt && now - hypnoAim.lastScanAt < 140) {
+  return hypnoAim.hasTarget;
+ }
+ hypnoAim.lastScanAt = now;
+
+ auto clearAim = [&](const std::string& msg) {
+  hypnoAim.hasTarget = false;
+  hypnoAim.isNpc = false;
+  hypnoAim.distanceM = 0.f;
+  hypnoAim.targetKey.clear();
+  hypnoAim.displayName.clear();
+  hypnoAim.pins.reset();
+  hypnoAim.targetGo = nullptr;
+  hypnoAim.status = msg;
+ };
+
+ if (!hook) {
+  clearAim("遊戲入口尚未連接");
   return false;
  }
  void* cam = Call(CameraMain);
- if (!Living(cam)) { npcBody.status = "找不到遊戲主相機"; return false; }
  void* main = Call(Main);
  void* mainModel = main ? Call(Model, main) : nullptr;
  void* mainGo = mainModel ? Call(ModelGo, mainModel) : nullptr;
-
- Pins scan;
- std::vector<void*> ignoreGos;
- if (Living(mainGo)) ignoreGos.push_back(mainGo);
- if (spawnedCharacter.object && Living(spawnedCharacter.object)) ignoreGos.push_back(spawnedCharacter.object);
- EachPartner(scan, [&](void*, void* go, int) { if (Living(go)) ignoreGos.push_back(go); });
-
- void* findArgs[]{animator.type_object};
- void* arr = Call(FindCanvases, nullptr, findArgs);
- int count = 0; int dim = 0; void* lenArgs[]{&dim};
- if (!arr || !Value(Length, arr, count, lenArgs) || count <= 0) {
-  npcBody.status = "場景中找不到 NPC Animator";
+ if (!Living(cam)) {
+  clearAim("找不到遊戲主相機");
   return false;
  }
- count = std::min(count, 512);
+
+ constexpr float kMinDist = 0.35f;
+ constexpr float kMaxDist = 8.5f;
+ constexpr float kReticleRadius = 0.24f;
+ constexpr float kAimCenterX = 0.50f;
+ constexpr float kAimCenterY = 0.48f;
+
+ Pins scan;
+ std::vector<void*> seen;
+ auto alreadySeen = [&](void* go) -> bool {
+  return std::find(seen.begin(), seen.end(), go) != seen.end();
+ };
+ if (Living(mainGo)) seen.push_back(mainGo);
+
  void* bestGo = nullptr;
+ bool bestIsNpc = false;
+ std::string bestKey, bestName;
+ float bestDist = 0.f;
  float bestScore = 1e9f;
- int candidates = 0;
- std::string bestName;
- for (int i = 0; i < count; ++i) {
-  void* iArgs[]{&i};
-  void* anim = Call(Item, arr, iArgs);
-  if (!Living(anim)) continue;
-  void* go = Call(CompGetGo, anim);
-  if (!Living(go)) continue;
-  bool activeHier = false;
-  if (Value(GoActiveInHierarchy, go, activeHier) && !activeHier) continue;
-  if (std::find(ignoreGos.begin(), ignoreGos.end(), go) != ignoreGos.end()) continue;
+
+ float nearestOutDist = 1e9f;
+ bool haveOutDist = false;
+ int totalChecked = 0, inConeCount = 0;
+
+ auto tryCandidate = [&](void* go, bool isNpc, const std::string& keyOpt, const std::string& nameOpt, bool trustCharacter) {
+  if (!Living(go) || alreadySeen(go)) return;
+  bool activeHier = true;
+  if (Value(GoActiveInHierarchy, go, activeHier) && !activeHier) return;
+  seen.push_back(go);
+  ++totalChecked;
+
   void* tr = Call(GoTransform, go);
-  if (!Living(tr)) continue;
+  if (!Living(tr)) return;
   PoseMath::Vector3 pos{};
-  if (!Value(Position, tr, pos)) continue;
-  pos.y += 1.0f;
+  if (!Value(Position, tr, pos) || !PoseMath::Finite(pos)) return;
+  PoseMath::Vector3 aimPt{pos.x, pos.y + 1.15f, pos.z};
   PoseMath::Vector3 vp{};
-  void* vpArgs[]{&pos};
-  if (!Value(WorldToViewportPoint, cam, vp, vpArgs)) continue;
-  if (vp.z < 0.35f || vp.z > 15.0f || vp.x < 0.05f || vp.x > 0.95f || vp.y < 0.05f || vp.y > 0.95f) continue;
-  const std::string nm = ObjectName(go);
-  const float centerDist = std::hypot(vp.x - 0.5f, vp.y - 0.5f);
-  const float score = centerDist + vp.z * 0.025f;
-  ++candidates;
+  void* vpArgs[]{&aimPt};
+  if (!Value(WorldToViewportPoint, cam, vp, vpArgs) || !PoseMath::Finite(vp)) return;
+  if (vp.z < kMinDist) return;
+
+  const float cDist = std::hypot(vp.x - kAimCenterX, vp.y - kAimCenterY);
+  const bool inRect = (vp.x >= 0.04f && vp.x <= 0.96f && vp.y >= 0.04f && vp.y <= 0.96f);
+  if (!inRect || cDist > kReticleRadius || vp.z > kMaxDist) {
+   if (trustCharacter && vp.z < nearestOutDist) {
+    nearestOutDist = vp.z;
+    haveOutDist = true;
+   }
+   return;
+  }
+
+  const std::string rawName = ObjectName(go);
+  const std::string lower = NpcMat::Lower(rawName);
+  // Skip obvious shadow proxies / UI / effects
+  if (lower.find("shadow") != std::string::npos || lower.find("weapon") != std::string::npos ||
+      lower.find("effect") != std::string::npos || lower.find("vfx") != std::string::npos ||
+      lower.find("canvas") != std::string::npos || lower.find("camera") != std::string::npos) {
+   return;
+  }
+
+  if (!trustCharacter && !NpcMat::LooksLikeCharacterName(lower)) {
+   // Confirm humanoid skeleton only for candidates already inside the reticle cone.
+   int budget = 512;
+   void* head = BreastFind(tr, "Bip001_Head", scan, budget);
+   if (!Living(head)) {
+    budget = 512;
+    void* pelv = BreastFind(tr, "Bip001_Pelvis", scan, budget);
+    if (!Living(pelv)) return;
+   }
+  }
+  if (trustCharacter && vp.z < nearestOutDist) {
+   // Already in cone!
+  }
+
+  ++inConeCount;
+  const float score = cDist * 2.2f + vp.z * 0.04f;
   if (score < bestScore) {
    bestScore = score;
    bestGo = scan.Keep(go);
-   bestName = nm;
+   bestIsNpc = isNpc;
+   bestDist = vp.z;
+   if (!isNpc && !keyOpt.empty()) {
+    bestKey = keyOpt;
+    bestName = nameOpt.empty() ? CharacterNames::Name(keyOpt) : nameOpt;
+   } else {
+    bestKey = "npc:" + rawName;
+    bestName = NpcMat::CleanNpcDisplayName(rawName);
+   }
+  }
+ };
+
+ // 1. Party squad operators
+ EachPartner(scan, [&](void*, void* go, int) {
+  if (!Living(go)) return;
+  const std::string id = Presets::Identity(ObjectName(go));
+  tryCandidate(go, false, id, CharacterNames::Name(id), true);
+ });
+
+ // 2. Spawned female operator (from Summon menu)
+ if (spawnedCharacter.object && Living(spawnedCharacter.object)) {
+  const std::string sid = !spawnedCharacter.identity.empty()
+   ? spawnedCharacter.identity
+   : Presets::Identity(ObjectName(spawnedCharacter.object));
+  tryCandidate(spawnedCharacter.object, false, sid, CharacterNames::Name(sid), true);
+ }
+
+ // 3. All active Unity Animator roots (covers standard animated NPCs)
+ int dim = 0;
+ void* lenArgs[]{&dim};
+ int animCount = 0;
+ if (animator.type_object) {
+  void* findArgs[]{animator.type_object};
+  void* arr = Call(FindCanvases, nullptr, findArgs);
+  if (arr && Value(Length, arr, animCount, lenArgs) && animCount > 0) {
+   const int lim = std::min(animCount, 512);
+   for (int i = 0; i < lim; ++i) {
+    void* iArgs[]{&i};
+    void* anim = Call(Item, arr, iArgs);
+    if (!Living(anim)) continue;
+    void* go = Call(CompGetGo, anim);
+    if (!Living(go)) continue;
+    tryCandidate(go, true, {}, {}, false);
+   }
   }
  }
- Log("[NpcScan] animators=" + std::to_string(count) + " in_view=" + std::to_string(candidates) + " best=" + bestName);
+
+ // 4. Valley IV / NPCCPUAnimator street NPCs: scan SkinnedMeshRenderer roots (walks up up to 5 hops)
+ int smrTotal = 0;
+ if (skinnedRenderer.type_object) {
+  void* findArgs[]{skinnedRenderer.type_object};
+  void* arr = Call(FindCanvases, nullptr, findArgs);
+  if (arr && Value(Length, arr, smrTotal, lenArgs) && smrTotal > 0) {
+   const int lim = std::min(smrTotal, 640);
+   for (int i = 0; i < lim; ++i) {
+    void* iArgs[]{&i};
+    void* smr = Call(Item, arr, iArgs);
+    if (!Living(smr)) continue;
+    const std::string rname = ObjectName(smr);
+    if (IsShadowProxyRendererName(rname)) continue;
+    void* go = Call(CompGetGo, smr);
+    if (!Living(go)) continue;
+    void* tr = Call(GoTransform, go);
+    if (!Living(tr)) continue;
+    // Walk up briefly to the NPC character root carrying Bip001 or npc/chr_ naming
+    void* pickGo = go;
+    void* curTr = tr;
+    for (int hop = 0; hop < 5; ++hop) {
+     void* par = Call(Parent, curTr);
+     if (!Living(par)) break;
+     void* parGo = Call(CompGetGo, par);
+     if (!Living(parGo)) break;
+     const std::string pl = NpcMat::Lower(ObjectName(parGo));
+     if (pl.find("root") != std::string::npos && pl.find("npc") == std::string::npos && pl.find("chr_") == std::string::npos) break;
+     if (pl.find("world") != std::string::npos || pl.find("manager") != std::string::npos || pl.find("pool") != std::string::npos) break;
+     curTr = par;
+     pickGo = parGo;
+     if (NpcMat::LooksLikeCharacterName(pl)) break;
+    }
+    tryCandidate(pickGo, true, {}, {}, false);
+   }
+  }
+ }
+
+ if (verboseLog || (!hypnoAim.lastDiagLogAt || now - hypnoAim.lastDiagLogAt >= 2000)) {
+  hypnoAim.lastDiagLogAt = now;
+  Log("[AimScan] anim=" + std::to_string(animCount) + " smr=" + std::to_string(smrTotal) +
+      " checked=" + std::to_string(totalChecked) + " inCone=" + std::to_string(inConeCount) +
+      " hit=" + (bestGo ? (bestKey + "@" + std::to_string(bestDist).substr(0, 4) + "m") : std::string("none")));
+ }
+
  if (!Living(bestGo)) {
-  npcBody.status = "準星附近找不到可鎖定的路人 NPC";
+  if (haveOutDist && nearestOutDist > kMaxDist) {
+   char buf[96]{};
+   std::snprintf(buf, sizeof(buf), "目標超出範圍（最近 %.1fm > 8.5m）", nearestOutDist);
+   clearAim(buf);
+  } else {
+   clearAim("範圍內無目標 · 請將鏡頭對準角色");
+  }
+  return false;
+ }
+
+ auto keepPins = std::make_unique<Pins>();
+ void* pinnedGo = keepPins->Keep(bestGo);
+ hypnoAim.pins = std::move(keepPins);
+ hypnoAim.targetGo = pinnedGo;
+ hypnoAim.hasTarget = true;
+ hypnoAim.isNpc = bestIsNpc;
+ hypnoAim.targetKey = bestKey;
+ hypnoAim.displayName = bestName;
+ hypnoAim.distanceM = bestDist;
+ char buf[128]{};
+ std::snprintf(buf, sizeof(buf), "%s%s (%.1fm)", bestIsNpc ? "[NPC] " : "", bestName.c_str(), bestDist);
+ hypnoAim.status = buf;
+ return true;
+}
+
+bool LockNearestScreenNpc() {
+ if (!ScanHypnoAimTarget(true, true)) {
+  npcBody.status = hypnoAim.status;
+  return false;
+ }
+ if (!hypnoAim.isNpc) {
+  npcBody.status = "準星對準的是隊員「" + hypnoAim.displayName + "」（無需路人素體替換）";
   return false;
  }
  npcBody.enabled = true;
- return BindNpcBodyGo(bestGo);
+ return BindNpcBodyGo(hypnoAim.targetGo);
+}
+
+void ExecutePendingHypnoCast() {
+ if (!npcBody.castPending) return;
+ npcBody.castPending = false;
+ const auto wp = static_cast<HypnoEndfield::WeakPoint>(std::clamp(npcBody.castWeakPoint, 0, 4));
+ if (!ScanHypnoAimTarget(true, true) || !hypnoAim.hasTarget || !Living(hypnoAim.targetGo)) {
+  hypnoStatus = hypnoAim.status.empty() ? "目標不在範圍內，請將鏡頭對準目標" : hypnoAim.status;
+  panelStatus = hypnoStatus;
+  Log("[HypnoCast] Rejected: no target in reticle/range (" + hypnoStatus + ")");
+  return;
+ }
+ const std::string key = hypnoAim.targetKey;
+ const std::string name = hypnoAim.displayName;
+ const bool isNpc = hypnoAim.isNpc;
+ void* go = hypnoAim.targetGo;
+
+ SwitchHypnoTarget(key, name, isNpc);
+ if (!isNpc) {
+  workflow.draft.target = key;
+  selectedIdentity = key;
+  if (!pose.pins) pendingRoleSelection = key;
+ } else {
+  // Automatically apply the universal HypnoWorker female body to the hypnotized Valley IV / street NPC.
+  npcBody.enabled = true;
+  if (npcBody.npcGo != go || !npcBody.active) {
+   BindNpcBodyGo(go);
+  }
+ }
+ const auto before = hypnoSession.CurrentStage();
+ hypnoSession.ApplyAction(HypnoEndfield::Action::FocusApp, wp, 1.0f);
+ hypnoSessionsByKey[key] = hypnoSession;
+ const auto after = hypnoSession.CurrentStage();
+ SyncHypnoExpression(true);
+ if (after != before) hypnoActivePhase = std::string(HypnoEndfield::RecommendedPhase(after));
+ hypnoStatus = std::string(isNpc ? "已催眠 NPC：" : "已催眠：") + name +
+               " · " + std::string(HypnoEndfield::StageNameZh(after)) +
+               "（深度 " + std::to_string(int(std::round(hypnoSession.depth))) + "%）";
+ panelStatus = hypnoStatus;
+ Log("[HypnoCast] Hit " + std::string(isNpc ? "NPC" : "OP") + " key=" + key +
+     " dist=" + std::to_string(hypnoAim.distanceM).substr(0, 4) + "m" +
+     " depth=" + std::to_string(int(std::round(hypnoSession.depth))) + "%");
 }
 
 void PumpNpcBody(float) {
+ // Keep live reticle scanning active for Hypno-Cam (handles both squad operators & Valley IV NPCs)
+ if (hook && InteractionPanel::Editing() && !(pose.pins && pose.mode == Mode::Custom)) {
+  ScanHypnoAimTarget(false, false);
+ }
+ ExecutePendingHypnoCast();
  if (npcBody.clearRequest) {
   npcBody.clearRequest = false;
   ClearNpcBodyBinding(false);
