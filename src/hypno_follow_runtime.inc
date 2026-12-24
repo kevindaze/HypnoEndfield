@@ -118,20 +118,29 @@ bool EnsureHypnoFollowBones(void* go) {
   void* node = BreastFind(pRoot, name, *pins, budget);
   return Living(node) ? node : nullptr;
  };
+ void* pelvis = find("Bip001_Pelvis");
+ void* thigh[2]{find("Bip001_L_Thigh"), find("Bip001_R_Thigh")};
+ void* calf[2]{find("Bip001_L_Calf"), find("Bip001_R_Calf")};
+ void* upperArm[2]{find("Bip001_L_UpperArm"), find("Bip001_R_UpperArm")};
+ void* thighParent[2]{nullptr, nullptr};
+ void* calfParent[2]{nullptr, nullptr};
+ void* armParent[2]{nullptr, nullptr};
+ for (int i = 0; i < 2; ++i) {
+  thighParent[i] = thigh[i] ? pins->Keep(Call(Parent, thigh[i])) : nullptr;
+  calfParent[i] = calf[i] ? pins->Keep(Call(Parent, calf[i])) : nullptr;
+  armParent[i] = upperArm[i] ? pins->Keep(Call(Parent, upperArm[i])) : nullptr;
+ }
  hypnoFollow.pins = std::move(pins);
  hypnoFollow.actorGo = pGo;
  hypnoFollow.actorRoot = pRoot;
- hypnoFollow.pelvis = find("Bip001_Pelvis");
- hypnoFollow.thigh[0] = find("Bip001_L_Thigh");
- hypnoFollow.thigh[1] = find("Bip001_R_Thigh");
- hypnoFollow.calf[0] = find("Bip001_L_Calf");
- hypnoFollow.calf[1] = find("Bip001_R_Calf");
- hypnoFollow.upperArm[0] = find("Bip001_L_UpperArm");
- hypnoFollow.upperArm[1] = find("Bip001_R_UpperArm");
+ hypnoFollow.pelvis = pelvis;
  for (int i = 0; i < 2; ++i) {
-  hypnoFollow.thighParent[i] = hypnoFollow.thigh[i] ? hypnoFollow.pins->Keep(Call(Parent, hypnoFollow.thigh[i])) : nullptr;
-  hypnoFollow.calfParent[i] = hypnoFollow.calf[i] ? hypnoFollow.pins->Keep(Call(Parent, hypnoFollow.calf[i])) : nullptr;
-  hypnoFollow.armParent[i] = hypnoFollow.upperArm[i] ? hypnoFollow.pins->Keep(Call(Parent, hypnoFollow.upperArm[i])) : nullptr;
+  hypnoFollow.thigh[i] = thigh[i];
+  hypnoFollow.calf[i] = calf[i];
+  hypnoFollow.upperArm[i] = upperArm[i];
+  hypnoFollow.thighParent[i] = thighParent[i];
+  hypnoFollow.calfParent[i] = calfParent[i];
+  hypnoFollow.armParent[i] = armParent[i];
  }
  return true;
 }

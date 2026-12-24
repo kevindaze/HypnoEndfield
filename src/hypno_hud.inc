@@ -12,6 +12,7 @@ ULONG_PTR gdiToken = 0;
 HWND topWnd = nullptr;
 HWND leftWnd = nullptr;
 HWND phoneWnd = nullptr;
+HWND aimWnd = nullptr;
 bool classRegistered = false;
 
 bool phoneOpen = true;
@@ -22,13 +23,13 @@ float spiralPulse = 0.f;
 ULONGLONG lastSpiralTick = 0;
 bool spiralTimerOn = false;
 
-enum WidgetId { W_Top = 0, W_Left = 1, W_Phone = 2 };
+enum WidgetId { W_Top = 0, W_Left = 1, W_Phone = 2, W_Aim = 3 };
 
 enum HitKind { HitButton = 0, HitSlider = 1, HitSpiral = 2 };
 
 bool lastInteractive = false;
 bool styleInitialized = false;
-bool IsHudHwnd(HWND h) { return h && (h == topWnd || h == leftWnd || h == phoneWnd); }
+bool IsHudHwnd(HWND h) { return h && (h == topWnd || h == leftWnd || h == phoneWnd || h == aimWnd); }
 
 enum HudCmd {
  CmdNone = 0,
@@ -129,7 +130,7 @@ struct Surface {
  }
 };
 
-Surface surf[3];
+Surface surf[4];
 
 struct SliderDragState {
  bool active = false;
@@ -848,11 +849,106 @@ void UpdateInteractiveStyle(bool interactive) {
  }
 }
 
+void RenderAim(int originX, int originY, int clientW, int clientH) {
+ if (!aimWnd) return;
+ const bool showAim = editing.load() && phoneOpen && phoneTab == 0 && !snapshot.hypnoInScene;
+ if (!showAim) {
+  ShowWindow(aimWnd, SW_HIDE);
+  return;
+ }
+ const int w = std::clamp(clientW - 640, 340, 560);
+ const int h = std::clamp(clientH - 170, 280, 480);
+ auto& sf = surf[W_Aim];
+ if (!sf.Ensure(w, h)) return;
+ sf.Clear();
+ sf.hits.clear();
+
+ Gdiplus::Graphics g(sf.dc);
+ g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+ g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+
+ const bool hypnotized = snapshot.hypnoDepth >= 20.f;
+ const float pulse = spiralPulse;
+ const Gdiplus::Color accent = hypnotized ? C(230, 255, 118, 190) : C(210, 232, 108, 212);
+ const Gdiplus::Color glow   = C(BYTE(std::min(150.f, 48.f + pulse * 90.f)), 244, 96, 198);
+
+ // Outer subtle viewfinder border glow
+ FillRound(g, 8.f, 8.f, float(w - 16), float(h - 16), 14.f,
+           C(BYTE(std::min(38.f, 8.f + pulse * 28.f)), 214, 72, 174), &glow, 1.2f);
+
+ // Four crisp glowing camera corner brackets (┌ ┐ └ ┘)
+ const float bx0 = 14.f, by0 = 14.f, bx1 = float(w - 14), by1 = float(h - 14);
+ const float bl = 34.f;
+ Gdiplus::Pen bp(accent, 3.0f);
+ bp.SetStartCap(Gdiplus::LineCapRound);
+ bp.SetEndCap(Gdiplus::LineCapRound);
+ g.DrawLine(&bp, bx0, by0, bx0 + bl, by0);
+ g.DrawLine(&bp, bx0, by0, bx0, by0 + bl);
+ g.DrawLine(&bp, bx1, by0, bx1 - bl, by0);
+ g.DrawLine(&bp, bx1, by0, bx1, by0 + bl);
+ g.DrawLine(&bp, bx0, by1, bx0 + bl, by1);
+ g.DrawLine(&bp, bx0, by1, bx0, by1 - bl);
+ g.DrawLine(&bp, bx1, by1, bx1 - bl, by1);
+ g.DrawLine(&bp, bx1, by1, bx1, by1 - bl);
+
+ // Top-left viewfinder REC pill
+ FillRound(g, 28.f, 24.f, 134.f, 22.f, 6.f, C(172, 24, 14, 34), &glow, 1.f);
+ Gdiplus::SolidBrush recDot(C(255, 255, 84, 148));
+ g.FillEllipse(&recDot, 36.f, 30.5f, 9.f, 9.f);
+ DrawStr(g, L"HYPNO-CAM · 瞄準", 49.f, 24.f, 108.f, 22.f, 10.5f, C(240, 255, 224, 244), Gdiplus::FontStyleBold);
+
+ // Top-right zoom / mode indicator
+ FillRound(g, float(w - 118), 24.f, 90.f, 22.f, 6.f, C(172, 24, 14, 34), &glow, 1.f);
+ DrawStr(g, ActiveModeName(), float(w - 114), 24.f, 82.f, 22.f, 10.5f, kPink, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
+
+ // Center hypnotic aiming reticle (spinning dashed arc + faint mini spiral + crosshair ticks)
+ const float cx = float(w) * 0.5f;
+ const float cy = float(h) * 0.48f;
+ const float rr = 58.f + pulse * 18.f;
+ Gdiplus::Pen ringPen(C(195, 244, 118, 204), hypnotized ? 2.2f : 1.7f);
+ for (int a = 0; a < 4; ++a) {
+  const float startDeg = spiralAngle * 57.29578f * 0.55f + float(a) * 90.f;
+  g.DrawArc(&ringPen, cx - rr, cy - rr, rr * 2.f, rr * 2.f, startDeg, 58.f);
+ }
+ const float rInner = 34.f + pulse * 10.f;
+ Gdiplus::Pen innerPen(C(145, 198, 128, 255), 1.4f);
+ for (int a = 0; a < 3; ++a) {
+  const float startDeg = -spiralAngle * 57.29578f * 0.85f + float(a) * 120.f;
+  g.DrawArc(&innerPen, cx - rInner, cy - rInner, rInner * 2.f, rInner * 2.f, startDeg, 74.f);
+ }
+ // Subtle inner crosshair ticks around center
+ Gdiplus::Pen chPen(C(210, 255, 198, 232), 1.5f);
+ g.DrawLine(&chPen, cx - 18.f, cy, cx - 6.f, cy);
+ g.DrawLine(&chPen, cx + 6.f, cy, cx + 18.f, cy);
+ g.DrawLine(&chPen, cx, cy - 18.f, cx, cy - 6.f);
+ g.DrawLine(&chPen, cx, cy + 6.f, cx, cy + 18.f);
+ Gdiplus::SolidBrush cDot(C(235, 255, 134, 214));
+ g.FillEllipse(&cDot, cx - 2.5f, cy - 2.5f, 5.f, 5.f);
+
+ // Bottom-center target lock banner
+ const float bw = std::min(float(w - 56), 278.f);
+ const float bx = (float(w) - bw) * 0.5f;
+ const float by = float(h - 48);
+ FillRound(g, bx, by, bw, 28.f, 8.f, C(196, 26, 14, 38), &accent, 1.1f);
+ const std::wstring aimTxt = snapshot.npcBodyLocked
+  ? (L"● 已鎖定路人 · " + Wide(snapshot.npcBodyStatus))
+  : (hypnotized
+     ? (L"● 已捕獲目標：" + TargetLabel() + L" · " + std::to_wstring(int(std::lround(snapshot.hypnoDepth))) + L"%")
+     : (L"◎ 瞄準目標：" + TargetLabel() + L"（點右側漩渦催眠）"));
+ DrawStr(g, aimTxt, bx + 10.f, by, bw - 20.f, 28.f, 11.f, C(255, 255, 230, 246), Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
+
+ const int sx = originX + (clientW - w) / 2;
+ const int sy = originY + std::max(68, (clientH - h) / 2 - 6);
+ PushLayered(aimWnd, sf, sx, sy);
+ SetWindowPos(aimWnd, HWND_TOPMOST, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
 void HideAll() {
  if (spiralTimerOn && phoneWnd) { KillTimer(phoneWnd, 42); spiralTimerOn = false; }
  if (topWnd) ShowWindow(topWnd, SW_HIDE);
  if (leftWnd) ShowWindow(leftWnd, SW_HIDE);
  if (phoneWnd) ShowWindow(phoneWnd, SW_HIDE);
+ if (aimWnd) ShowWindow(aimWnd, SW_HIDE);
 }
 
 void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
@@ -891,6 +987,7 @@ void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
  SetWindowLongPtrW(topWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  SetWindowLongPtrW(leftWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  SetWindowLongPtrW(phoneWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
+ if (aimWnd) SetWindowLongPtrW(aimWnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
  UpdateInteractiveStyle(editing.load());
 
  const bool wantSpiral = editing.load() && phoneOpen && phoneTab == 0;
@@ -903,6 +1000,7 @@ void UpdateAll(HWND mainPanel, DWORD foregroundPid) {
   spiralTimerOn = false;
  }
 
+ RenderAim(origin.x, origin.y, int(client.right), int(client.bottom));
  RenderTop(origin.x, origin.y, int(client.right));
  RenderLeft(origin.x, origin.y, int(client.bottom));
  RenderPhone(origin.x, origin.y, int(client.right), int(client.bottom));
@@ -1098,6 +1196,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     RECT client{};
     POINT origin{};
     if (GetClientRect(owner, &client) && ClientToScreen(owner, &origin)) {
+     RenderAim(origin.x, origin.y, int(client.right), int(client.bottom));
      RenderPhone(origin.x, origin.y, int(client.right), int(client.bottom));
     }
    }
@@ -1204,6 +1303,7 @@ void Init() {
  if (!topWnd) topWnd = CreateWindowExW(ex, kClassName, L"HypnoTopHud", WS_POPUP, 0, 0, 640, 64, nullptr, nullptr, instance, nullptr);
  if (!leftWnd) leftWnd = CreateWindowExW(ex, kClassName, L"HypnoLeftHud", WS_POPUP, 0, 0, 324, 128, nullptr, nullptr, instance, nullptr);
  if (!phoneWnd) phoneWnd = CreateWindowExW(ex, kClassName, L"HypnoPhoneHud", WS_POPUP, 0, 0, 228, 78, nullptr, nullptr, instance, nullptr);
+ if (!aimWnd) aimWnd = CreateWindowExW(ex, kClassName, L"HypnoAimHud", WS_POPUP, 0, 0, 480, 380, nullptr, nullptr, instance, nullptr);
  HudLog("[HypnoHud] Init gdi=" + std::to_string(int(gdiStatus)) +
         " top=" + std::to_string(reinterpret_cast<uintptr_t>(topWnd)) +
         " left=" + std::to_string(reinterpret_cast<uintptr_t>(leftWnd)) +
@@ -1216,6 +1316,7 @@ void Shutdown() {
  if (topWnd) { DestroyWindow(topWnd); topWnd = nullptr; }
  if (leftWnd) { DestroyWindow(leftWnd); leftWnd = nullptr; }
  if (phoneWnd) { DestroyWindow(phoneWnd); phoneWnd = nullptr; }
+ if (aimWnd) { DestroyWindow(aimWnd); aimWnd = nullptr; }
  for (auto& sf : surf) sf.Free();
  if (classRegistered) { UnregisterClassW(kClassName, instance); classRegistered = false; }
  if (gdiToken) { Gdiplus::GdiplusShutdown(gdiToken); gdiToken = 0; }

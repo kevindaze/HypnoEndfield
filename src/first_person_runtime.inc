@@ -118,15 +118,18 @@ bool EnsureFirstPersonMainBones() {
  };
  void* head = find("Bip001_Head");
  if (!head) return false;
+ void* spine2 = find("Bip001_Spine2");
+ void* armL = find("Bip001_L_UpperArm");
+ void* armR = find("Bip001_R_UpperArm");
  firstPerson.pins = std::move(pins);
  firstPerson.camera = pCam;
  firstPerson.camTransform = pCamTr;
  firstPerson.mainGo = pGo;
  firstPerson.mainRoot = pRoot;
  firstPerson.mainHead = head;
- firstPerson.mainSpine2 = find("Bip001_Spine2");
- firstPerson.mainUpperArm[0] = find("Bip001_L_UpperArm");
- firstPerson.mainUpperArm[1] = find("Bip001_R_UpperArm");
+ firstPerson.mainSpine2 = spine2;
+ firstPerson.mainUpperArm[0] = armL;
+ firstPerson.mainUpperArm[1] = armR;
  return true;
 }
 
@@ -165,11 +168,14 @@ void EnsureFirstPersonPartnerBones() {
   void* node = BreastFind(pRoot, name, *pins, budget);
   return Living(node) ? node : nullptr;
  };
+ void* pHead = find("Bip001_Head");
+ void* pSpine2 = find("Bip001_Spine2");
+ void* pPelvis = find("Bip001_Pelvis");
  firstPerson.partnerPins = std::move(pins);
  firstPerson.partnerGo = pGo;
- firstPerson.partnerHead = find("Bip001_Head");
- firstPerson.partnerSpine2 = find("Bip001_Spine2");
- firstPerson.partnerPelvis = find("Bip001_Pelvis");
+ firstPerson.partnerHead = pHead;
+ firstPerson.partnerSpine2 = pSpine2;
+ firstPerson.partnerPelvis = pPelvis;
 }
 
 void RestoreFirstPersonCamera(bool keepHeadChoice = false) {
