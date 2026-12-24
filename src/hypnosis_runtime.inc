@@ -6,6 +6,8 @@ std::map<std::string, HypnoEndfield::SessionState> hypnoSessionsByKey;
 std::string hypnoLockedKey;
 std::string hypnoLockedName;
 bool hypnoLockedIsNpc = false;
+std::unique_ptr<Pins> hypnoLockedPins;
+void* hypnoLockedGo = nullptr;
 bool hypnoFreeUnlock = false;
 std::string hypnoActivePosition = "seijoui";
 std::string hypnoActivePhase = "Weak";

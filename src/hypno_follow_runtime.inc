@@ -85,6 +85,10 @@ void SetHypnoFollowEnabled(bool en) {
 }
 
 void* ResolveHypnoFollowTargetGo() {
+ // 1. ALWAYS prioritize the character/NPC you actually hypnotized!
+ if (!hypnoLockedKey.empty() && hypnoLockedGo && Living(hypnoLockedGo)) {
+  return hypnoLockedGo;
+ }
  if (spawnedCharacter.object && Living(spawnedCharacter.object)) {
   return spawnedCharacter.object;
  }
@@ -207,11 +211,12 @@ void PumpHypnoFollow(float dt) {
  float desiredYaw = FollowMath::YawOf(actorRot);
  PoseMath::Vector3 nextPos = actorPos;
 
+ const std::string labelPrefix = !hypnoLockedName.empty() ? (hypnoLockedName + " · ") : std::string{};
  if (dist > 8.5f) {
   nextPos = {mainPos.x - mainFwd.x * 2.0f, mainPos.y, mainPos.z - mainFwd.z * 2.0f};
   desiredYaw = std::atan2(mainPos.x - nextPos.x, mainPos.z - nextPos.z) * 57.29577951f;
   targetSpeed = 0.f;
-  hypnoFollow.status = "已瞬移跟上";
+  hypnoFollow.status = labelPrefix + "已瞬移跟上";
  } else if (dist > 0.28f) {
   targetSpeed = (dist > 2.4f) ? 4.3f : 2.1f;
   const float step = std::min(dist, targetSpeed * dt);
@@ -219,7 +224,7 @@ void PumpHypnoFollow(float dt) {
   nextPos.z += (dz / dist) * step;
   nextPos.y += (goal.y - actorPos.y) * (1.f - std::exp(-8.f * dt));
   desiredYaw = std::atan2(dx, dz) * 57.29577951f;
-  hypnoFollow.status = (dist > 2.4f) ? "小跑跟隨中" : "步行跟隨中";
+  hypnoFollow.status = labelPrefix + ((dist > 2.4f) ? "小跑跟隨中" : "步行跟隨中");
  } else {
   // Arrived beside player: turn to face player.
   const float fx = mainPos.x - actorPos.x;
@@ -228,7 +233,7 @@ void PumpHypnoFollow(float dt) {
    desiredYaw = std::atan2(fx, fz) * 57.29577951f;
   }
   nextPos.y += (goal.y - actorPos.y) * (1.f - std::exp(-8.f * dt));
-  hypnoFollow.status = "在身邊待機中";
+  hypnoFollow.status = labelPrefix + "在身邊待機中";
  }
 
  const float smoothSpeedRate = 1.f - std::exp(-10.f * dt);

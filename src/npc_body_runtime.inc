@@ -303,6 +303,33 @@ bool BindNpcBodyGo(void* go) {
       " treeBip=" + std::to_string(treeFoundCount) + " nodes=" + sample);
  }
 
+ // For CPU-animated Valley IV NPCs (bones=0, bp=41, treeBip>=3), anchor hw_body_female.hwb
+ // directly to npcRoot + live Bip001_* transforms using clean bind-rest height scaling.
+ const bool useRootAnchorFallback = (mappedCount < 6 && treeFoundCount >= 2);
+ if (useRootAnchorFallback) {
+  float rootScale = 1.28f;
+  PoseMath::Vector3 rootPos{}, headPos{};
+  if (Value(Position, pRoot, rootPos) && npcBody.bones[3].tr && Living(npcBody.bones[3].tr) &&
+      Value(Position, npcBody.bones[3].tr, headPos)) {
+   const float dy = headPos.y - rootPos.y;
+   if (dy > 0.9f && dy < 2.2f && npcBody.asset.header.neckY > 0.5f) {
+    // Head pivot is ~0.08m above neck base
+    rootScale = std::clamp((dy - 0.06f) / npcBody.asset.header.neckY, 0.85f, 1.45f);
+   }
+  }
+  npcBody.bodyScale = rootScale;
+  float sMat[16]{};
+  NpcMat::MakeScale(rootScale, sMat);
+  for (size_t i = 0; i < npcBody.asset.bones.size(); ++i) {
+   npcBody.bones[i].tr = pRoot;
+   std::memcpy(npcBody.bones[i].alignToHw, sMat, sizeof(sMat));
+   npcBody.bones[i].valid = true;
+  }
+  mappedCount = int(npcBody.asset.bones.size());
+  Log("[NpcBody] RootAnchorFallback active for CPU-animated NPC '" + npcBody.npcName +
+      "' scale=" + std::to_string(rootScale));
+ }
+
  // Compute automatic uniform body scale from NPC neck-to-foot height vs HW neckY
  float scale = 1.32f;
  if (hasBind[3] && (hasBind[15] || hasBind[19])) {
@@ -700,6 +727,11 @@ void ExecutePendingHypnoCast() {
  void* go = hypnoAim.targetGo;
 
  SwitchHypnoTarget(key, name, isNpc);
+ {
+  auto lp = std::make_unique<Pins>();
+  hypnoLockedGo = lp->Keep(go);
+  hypnoLockedPins = std::move(lp);
+ }
  if (!isNpc) {
   workflow.draft.target = key;
   selectedIdentity = key;
@@ -734,6 +766,8 @@ void PumpNpcBody(float) {
  ExecutePendingHypnoCast();
  if (npcBody.clearRequest) {
   npcBody.clearRequest = false;
+  hypnoLockedPins.reset();
+  hypnoLockedGo = nullptr;
   ClearNpcBodyBinding(false);
   npcBody.status = "已還原路人 NPC 原外觀";
   return;

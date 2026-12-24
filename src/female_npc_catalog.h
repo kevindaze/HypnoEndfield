@@ -20,7 +20,10 @@ inline bool IsRejectedObjectName(std::string_view lower) {
   "ptc_", "particle", "decal", "shadow", "weapon", "bullet", "proj_",
   "hit_", "canvas", "camera", "grass", "tree", "bush", "rock", "cloud",
   "water", "sky", "fog", "light", "probe", "volume", "ui_", "headlabel",
-  "postmodel", "dummy", "collider"
+  "postmodel", "dummy", "collider",
+  // Child part/accessory meshes (verified live: P_npc_girl_ear_*, P_npc_girl_face_*, data_npc_accessory_*)
+  "accessory", "_face_", "_ear_", "_hair_", "_tail_", "_hs_", "_cloth_", "_body_",
+  "_static", "_variant"
  };
  for (const char* r : kReject) {
   if (lower.find(r) != std::string_view::npos) return true;
@@ -61,6 +64,8 @@ inline bool HasFemaleNpcToken(std::string_view lower) {
 inline bool IsFemaleNpcName(std::string_view rawName) {
  const std::string lower = ToLower(rawName);
  if (lower.empty()) return false;
+ // Real Endfield street/Valley IV NPC roots strictly begin with "npc_" (e.g. npc_lady_efstaff_a_04, npc_tpl_girl_efscholar_a_07).
+ if (!lower.starts_with("npc_")) return false;
  if (IsRejectedObjectName(lower)) return false;
  if (HasMaleNpcToken(lower)) return false;
  return HasFemaleNpcToken(lower);
@@ -76,6 +81,7 @@ inline std::string DisplayNameZh(std::string_view rawName) {
  const char* role = "女性NPC";
  if (lower.find("efstaff") != std::string::npos) role = "女職員";
  else if (lower.find("efengineer") != std::string::npos) role = "女工程師";
+ else if (lower.find("efscholar") != std::string::npos) role = "女學者";
  else if (lower.find("efguard") != std::string::npos || lower.find("security") != std::string::npos) role = "女警衛";
  else if (lower.find("research") != std::string::npos || lower.find("scientist") != std::string::npos || lower.find("doctor") != std::string::npos) role = "女研究員";
  else if (lower.find("worker") != std::string::npos) role = "女工人";
