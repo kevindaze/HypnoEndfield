@@ -26,11 +26,16 @@ enum WidgetId { W_Top = 0, W_Left = 1, W_Phone = 2 };
 
 enum HitKind { HitButton = 0, HitSlider = 1, HitSpiral = 2 };
 
+bool lastInteractive = false;
+bool styleInitialized = false;
+bool IsHudHwnd(HWND h) { return h && (h == topWnd || h == leftWnd || h == phoneWnd); }
+
 enum HudCmd {
  CmdNone = 0,
  CmdTargetMenu,
  CmdToggleFp,
  CmdToggleHead,
+ CmdCycleVis,
  CmdTogglePhone,
  CmdOpenAdvanced,
  CmdLanguageMenu,
@@ -39,6 +44,7 @@ enum HudCmd {
  CmdPhoneTab,
  CmdHypnoMode,
  CmdCastHypno,
+ CmdCommand,
  CmdSnapRelease,
  CmdCycleArchetype,
  CmdStartH,
@@ -46,14 +52,18 @@ enum HudCmd {
  CmdTouchPart,
  CmdWhisper,
  CmdClothToggleOrRestore,
+ CmdClothRestoreLast,
  CmdPositionMenu,
  CmdPhase,
  CmdAdvancePhase,
+ CmdEjaculate,
  CmdStopH,
  CmdSpeedSlider,
  CmdFpLookMode,
  CmdFpAutoHide,
  CmdToggleHideGameUi,
+ CmdToggleBreast,
+ CmdToggleSound,
  CmdFpResetLook,
  CmdFpSlider,
  CmdSetWeakPoint,
@@ -336,8 +346,8 @@ std::wstring TargetLabel() {
 }
 
 std::wstring ActiveModeName() {
- static const wchar_t* kModes[]{L"常識改變", L"睡眠", L"戀人", L"癡女化", L"時間停止"};
- return kModes[std::clamp(snapshot.hypnoMode, 0, 4)];
+ static const wchar_t* kModes[]{L"常識改變", L"睡眠", L"戀人", L"癡女化", L"時間停止", L"記憶消除", L"認識阻害", L"透視"};
+ return kModes[std::clamp(snapshot.hypnoMode, 0, 7)];
 }
 
 std::wstring ActivePosName() {
@@ -385,15 +395,15 @@ void RenderTop(int originX, int originY, int clientW) {
  // Top-left character & quick utility bar
  const std::wstring target = TargetLabel();
  if (inter) {
-  const float pillW = 412.f;
+  const float pillW = 420.f;
   FillRound(g, 14.f, 10.f, pillW, 42.f, 10.f, kBgPanel, &kBorderSoft, 1.f);
   FillRound(g, 20.f, 17.f, 4.f, 28.f, 2.f, kPink);
-  DrawButton(g, sf, 30.f, 15.f, 96.f, 32.f, target + L" ▾", CmdTargetMenu, 0, false, false, false, 12.f, false, 6.f);
-  DrawButton(g, sf, 130.f, 15.f, 68.f, 32.f, snapshot.firstPersonEnabled ? L"第一人稱" : L"第三人稱", CmdToggleFp, 0, false, snapshot.firstPersonEnabled, false, 11.5f, false, 6.f);
-  DrawButton(g, sf, 202.f, 15.f, 58.f, 32.f, snapshot.controlledVisibility == 1 ? L"頭:隱藏" : L"頭:顯示", CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 11.5f, false, 6.f);
-  DrawButton(g, sf, 264.f, 15.f, 56.f, 32.f, phoneOpen ? L"收手機" : L"開手機", CmdTogglePhone, 0, false, phoneOpen, false, 11.5f, false, 6.f);
-  DrawButton(g, sf, 324.f, 15.f, 48.f, 32.f, L"進階", CmdOpenAdvanced, 0, false, false, false, 11.5f, false, 6.f);
-  DrawButton(g, sf, 376.f, 15.f, 40.f, 32.f,
+  DrawButton(g, sf, 30.f, 15.f, 92.f, 32.f, target + L" ▾", CmdTargetMenu, 0, false, false, false, 12.f, false, 6.f);
+  DrawButton(g, sf, 126.f, 15.f, 68.f, 32.f, snapshot.firstPersonEnabled ? L"第一人稱" : L"第三人稱", CmdToggleFp, 0, false, snapshot.firstPersonEnabled, false, 11.5f, false, 6.f);
+  DrawButton(g, sf, 198.f, 15.f, 64.f, 32.f, snapshot.hypnoHideGameUi ? L"原UI:隱" : L"原UI:顯", CmdToggleHideGameUi, 0, false, snapshot.hypnoHideGameUi, false, 11.5f, false, 6.f);
+  DrawButton(g, sf, 266.f, 15.f, 58.f, 32.f, phoneOpen ? L"收手機" : L"開手機", CmdTogglePhone, 0, false, phoneOpen, false, 11.5f, false, 6.f);
+  DrawButton(g, sf, 328.f, 15.f, 50.f, 32.f, L"進階", CmdOpenAdvanced, 0, false, false, false, 11.5f, false, 6.f);
+  DrawButton(g, sf, 382.f, 15.f, 42.f, 32.f,
              EaiLanguage::language == EaiLanguage::Language::Japanese ? L"日" :
              EaiLanguage::language == EaiLanguage::Language::English ? L"EN" : L"中",
              CmdLanguageMenu, 0, false, false, false, 11.5f, false, 6.f);
@@ -440,7 +450,7 @@ void RenderTop(int originX, int originY, int clientW) {
  }
 
  PushLayered(topWnd, sf, originX, originY);
- SetWindowPos(topWnd, HWND_TOP, originX, originY, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+ SetWindowPos(topWnd, HWND_TOPMOST, originX, originY, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void RenderLeft(int originX, int originY, int clientH) {
@@ -448,7 +458,7 @@ void RenderLeft(int originX, int originY, int clientH) {
  const bool inter = editing.load();
  const bool inH = snapshot.hypnoInScene;
  const bool hypnotized = snapshot.hypnoDepth >= 20.f || snapshot.hypnoFreeUnlock;
- const int w = 324;
+ const int w = 332;
 
  // Compute exact height based on live state so window hugs the content tightly
  int h = 0;
@@ -458,13 +468,13 @@ void RenderLeft(int originX, int originY, int clientH) {
  if (!inter) {
   h = inH ? 128 : 66;
  } else if (inH) {
-  h = touchMenuOpen ? 462 : 390;
+  h = touchMenuOpen ? 484 : 412;
  } else if (!hypnotized) {
-  h = 200;
+  h = 204;
  } else {
-  h = touchMenuOpen ? 326 : 254;
+  h = touchMenuOpen ? 378 : 306;
  }
- h = std::min(h, std::max(140, clientH - 90));
+ h = std::min(h, std::max(140, clientH - 86));
 
  auto& sf = surf[W_Left];
  if (!sf.Ensure(w, h)) return;
@@ -505,12 +515,12 @@ void RenderLeft(int originX, int originY, int clientH) {
    cy += 46.f;
    DrawButton(g, sf, 14.f, cy, float(w - 28), 32.f, L"○ 自由解鎖（跳過催眠直接做愛）", CmdToggleFreeUnlock, 0, false, false, false, 12.f);
   } else {
-   DrawButton(g, sf, 14.f, cy, float(w - 28), 40.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 15.f);
-   cy += 48.f;
+   DrawButton(g, sf, 14.f, cy, float(w - 28), 38.f, L"♥  開始做愛 (H)", CmdStartH, 0, true, false, false, 14.5f);
+   cy += 44.f;
    const float half = (float(w - 28) - 8.f) * 0.5f;
-   DrawButton(g, sf, 14.f, cy, half, 34.f, touchMenuOpen ? L"觸摸 ▴" : L"觸摸 ▾", CmdToggleTouchMenu, 0, false, touchMenuOpen, false, 13.f);
-   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 34.f, L"低聲耳語", CmdWhisper, 0, false, false, false, 13.f);
-   cy += 42.f;
+   DrawButton(g, sf, 14.f, cy, half, 32.f, touchMenuOpen ? L"觸摸 ▴" : L"觸摸 ▾", CmdToggleTouchMenu, 0, false, touchMenuOpen, false, 12.5f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 32.f, L"低聲耳語", CmdWhisper, 0, false, false, false, 12.5f);
+   cy += 38.f;
    if (touchMenuOpen) {
     static const wchar_t* kParts[]{L"後頸", L"大腿", L"臀部", L"胸部", L"耳朵"};
     const float pw = (float(w - 28) - 12.f) / 3.f;
@@ -518,21 +528,26 @@ void RenderLeft(int originX, int originY, int clientH) {
      const int col = i % 3, row = i / 3;
      const bool isWeak = (i == snapshot.hypnoWeakPoint);
      std::wstring lbl = isWeak ? (L"★" + std::wstring(kParts[i])) : kParts[i];
-     DrawButton(g, sf, 14.f + col * (pw + 6.f), cy + row * 34.f, pw, 28.f, lbl, CmdTouchPart, i, false, isWeak, false, 12.f, false, 6.f);
+     DrawButton(g, sf, 14.f + col * (pw + 6.f), cy + row * 32.f, pw, 26.f, lbl, CmdTouchPart, i, false, isWeak, false, 11.5f, false, 6.f);
     }
-    cy += 72.f;
+    cy += 68.f;
    }
+   DrawButton(g, sf, 14.f, cy, half, 32.f, L"服從指令", CmdCommand, 0, false, false, false, 12.5f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 32.f, L"響指喚醒", CmdSnapRelease, 0, false, false, false, 12.5f);
+   cy += 38.f;
    const std::wstring clothLbl = snapshot.clothPullStrippedCount > 0
     ? (L"穿回服裝 (" + std::to_wstring(snapshot.clothPullStrippedCount) + L")")
     : (snapshot.clothPullEnabled ? L"拖曳脫衣:開" : L"拖曳脫衣:關");
-   DrawButton(g, sf, 14.f, cy, half, 34.f, clothLbl, CmdClothToggleOrRestore, 0, false, false, snapshot.clothPullStrippedCount > 0, 12.f);
-   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 34.f, L"響指喚醒", CmdSnapRelease, 0, false, false, false, 13.f);
-   cy += 42.f;
-   DrawButton(g, sf, 14.f, cy, half, 28.f, snapshot.hypnoFreeUnlock ? L"● 自由解鎖" : L"○ 自由解鎖", CmdToggleFreeUnlock, 0, false, snapshot.hypnoFreeUnlock, false, 11.f, false, 6.f);
-   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 28.f, L"弱點：" + std::wstring(
+   DrawButton(g, sf, 14.f, cy, half, 30.f, clothLbl, CmdClothToggleOrRestore, 0, false, false, snapshot.clothPullStrippedCount > 0, 11.5f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, snapshot.hypnoFreeUnlock ? L"● 自由解鎖" : L"○ 自由解鎖", CmdToggleFreeUnlock, 0, false, snapshot.hypnoFreeUnlock, false, 11.5f, false, 6.f);
+   cy += 36.f;
+   DrawButton(g, sf, 14.f, cy, half, 26.f, L"弱點：" + std::wstring(
     snapshot.hypnoWeakPoint == 0 ? L"後頸" : snapshot.hypnoWeakPoint == 1 ? L"大腿" :
     snapshot.hypnoWeakPoint == 2 ? L"臀部" : snapshot.hypnoWeakPoint == 3 ? L"胸部" : L"耳朵"),
     CmdSetWeakPoint, 0, false, false, false, 11.f, false, 6.f);
+   DrawButton(g, sf, 14.f + half + 8.f, cy, half, 26.f, snapshot.breastEnabled ? L"● 胸晃:開" : L"○ 胸晃:關", CmdToggleBreast, 0, false, snapshot.breastEnabled, false, 11.f, false, 6.f);
+   cy += 30.f;
+   DrawStr(g, Wide(snapshot.hypnoStatus), 14.f, cy, float(w - 28), 20.f, 10.5f, kTextDim);
   }
  } else {
   // Active H-scene panel (exact layout from h_1.png!)
@@ -565,12 +580,13 @@ void RenderLeft(int originX, int originY, int clientH) {
   }
   cy += 60.f;
 
-  // Quick H-scene toggles (FP / Head Hide / Touch)
-  const float tW = (float(w - 28) - 10.f) / 3.f;
-  DrawButton(g, sf, 14.f, cy, tW, 28.f, snapshot.firstPersonEnabled ? L"第一人稱" : L"第三人稱", CmdToggleFp, 0, false, snapshot.firstPersonEnabled, false, 11.f, false, 6.f);
-  DrawButton(g, sf, 14.f + tW + 5.f, cy, tW, 28.f, snapshot.controlledVisibility == 1 ? L"頭:隱藏" : L"罪袋頭", CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 11.f, false, 6.f);
-  DrawButton(g, sf, 14.f + 2 * (tW + 5.f), cy, tW, 28.f, touchMenuOpen ? L"觸摸 ▴" : L"觸摸 ▾", CmdToggleTouchMenu, 0, false, touchMenuOpen, false, 11.f, false, 6.f);
-  cy += 34.f;
+  // Quick H-scene toggles (FP / Head Hide / Breast / Touch)
+  const float tW = (float(w - 28) - 12.f) / 4.f;
+  DrawButton(g, sf, 14.f, cy, tW, 26.f, snapshot.firstPersonEnabled ? L"第一人稱" : L"環繞視角", CmdToggleFp, 0, false, snapshot.firstPersonEnabled, false, 10.5f, false, 6.f);
+  DrawButton(g, sf, 14.f + (tW + 4.f), cy, tW, 26.f, snapshot.controlledVisibility == 1 ? L"頭:隱藏" : L"罪袋頭", CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 10.5f, false, 6.f);
+  DrawButton(g, sf, 14.f + 2 * (tW + 4.f), cy, tW, 26.f, snapshot.breastEnabled ? L"胸晃:開" : L"胸晃:關", CmdToggleBreast, 0, false, snapshot.breastEnabled, false, 10.5f, false, 6.f);
+  DrawButton(g, sf, 14.f + 3 * (tW + 4.f), cy, tW, 26.f, touchMenuOpen ? L"觸摸 ▴" : L"觸摸 ▾", CmdToggleTouchMenu, 0, false, touchMenuOpen, false, 10.5f, false, 6.f);
+  cy += 32.f;
 
   if (touchMenuOpen) {
    static const wchar_t* kParts[]{L"後頸", L"大腿", L"臀部", L"胸部", L"耳朵"};
@@ -583,26 +599,40 @@ void RenderLeft(int originX, int originY, int clientH) {
    cy += 70.f;
   }
 
-  // Primary Insert/Advance + Stop row (h_1.png!)
-  const float mainW = float(w - 28) * 0.62f;
+  // Primary Insert/Advance + Ejaculate + Stop row
+  const float btnSpan = float(w - 28);
+  const float mainW = btnSpan * 0.48f;
+  const float ejW = btnSpan * 0.25f;
+  const float stW = btnSpan - mainW - ejW - 10.f;
   DrawButton(g, sf, 14.f, cy, mainW, 36.f,
              snapshot.hypnoActivePhase == "Standby" ? L"▶ 插入" :
-             snapshot.hypnoActivePhase == "Finish" ? L"→ 事後餘韻" : L"▶ 推進階段",
-             CmdAdvancePhase, 0, true, false, false, 14.f);
-  DrawButton(g, sf, 14.f + mainW + 6.f, cy, float(w - 28) - mainW - 6.f, 36.f, L"× 停止", CmdStopH, 0, false, false, false, 13.f);
+             snapshot.hypnoActivePhase == "Finish" ? L"→ 餘韻" : L"▶ 推進",
+             CmdAdvancePhase, 0, true, false, false, 13.f);
+  DrawButton(g, sf, 14.f + mainW + 5.f, cy, ejW, 36.f, L"射精", CmdEjaculate, 0, false, true, false, 13.f);
+  DrawButton(g, sf, 14.f + mainW + ejW + 10.f, cy, stW, 36.f, L"停止", CmdStopH, 0, false, false, false, 12.5f);
   cy += 42.f;
 
   // Signature bottom cream/gold clothing bar (h_1.png!)
-  const std::wstring clothLbl = snapshot.clothPullStrippedCount > 0
-   ? (L"一鍵穿回服裝（已脫 " + std::to_wstring(snapshot.clothPullStrippedCount) + L" 件）")
-   : (snapshot.clothPullEnabled ? L"服裝脫衣：開（右鍵拖衣可脫）" : L"服裝脫衣：關（點此開啟）");
-  DrawButton(g, sf, 14.f, cy, float(w - 28), 34.f, clothLbl, CmdClothToggleOrRestore, 0, false, false, true, 12.f);
+  if (snapshot.clothPullStrippedCount > 0) {
+   const float cLeft = btnSpan * 0.62f;
+   DrawButton(g, sf, 14.f, cy, cLeft, 32.f,
+              L"一鍵穿回全部 (" + std::to_wstring(snapshot.clothPullStrippedCount) + L")",
+              CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
+   DrawButton(g, sf, 14.f + cLeft + 6.f, cy, btnSpan - cLeft - 6.f, 32.f,
+              L"復原一件", CmdClothRestoreLast, 0, false, false, false, 11.5f);
+  } else {
+   DrawButton(g, sf, 14.f, cy, btnSpan, 32.f,
+              snapshot.clothPullEnabled ? L"服裝脫衣：開（環繞下拖衣可脫）" : L"服裝脫衣：關（點此開啟）",
+              CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
+  }
+  cy += 35.f;
+  DrawStr(g, Wide(snapshot.hypnoStatus), 14.f, cy, btnSpan, 18.f, 10.5f, kTextDim);
  }
 
  const int sx = originX + 14;
  const int sy = originY + std::max(72, clientH - h - 14);
  PushLayered(leftWnd, sf, sx, sy);
- SetWindowPos(leftWnd, HWND_TOP, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+ SetWindowPos(leftWnd, HWND_TOPMOST, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void RenderPhone(int originX, int originY, int clientW, int clientH) {
@@ -686,18 +716,15 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
    if (df > 0.01f) FillRound(g, 22.f, y, std::max(5.f, float(w - 44) * df), 5.f, 2.5f, kPink);
    y += 12.f;
 
-   // 5 Hypnosis Mode chips (exact HypnoWorker modes!)
-   static const wchar_t* kModes[]{L"常識改變", L"睡眠", L"戀人", L"癡女化", L"時間停止"};
-   const float m3 = (float(w - 36) - 8.f) / 3.f;
-   for (int i = 0; i < 3; ++i) {
-    DrawButton(g, sf, 18.f + i * (m3 + 4.f), y, m3, 28.f, kModes[i], CmdHypnoMode, i, false, snapshot.hypnoMode == i, false, 11.5f, false, 6.f);
+   // All 8 Hypnosis Mode chips (exact HypnoWorker 1.4 modes!)
+   static const wchar_t* kModes[]{L"常識", L"睡眠", L"戀人", L"癡女", L"時停", L"消記", L"阻認", L"透視"};
+   const float m4 = (float(w - 36) - 9.f) / 4.f;
+   for (int i = 0; i < 8; ++i) {
+    const int col = i % 4, row = i / 4;
+    DrawButton(g, sf, 18.f + col * (m4 + 3.f), y + row * 31.f, m4, 27.f, kModes[i], CmdHypnoMode, i, false, snapshot.hypnoMode == i, false, 11.5f, false, 5.f);
    }
-   y += 33.f;
+   y += 66.f;
    const float m2 = (float(w - 36) - 6.f) * 0.5f;
-   for (int i = 0; i < 2; ++i) {
-    DrawButton(g, sf, 18.f + i * (m2 + 6.f), y, m2, 28.f, kModes[3 + i], CmdHypnoMode, 3 + i, false, snapshot.hypnoMode == (3 + i), false, 11.5f, false, 6.f);
-   }
-   y += 36.f;
 
    // Primary cast CTA
    DrawButton(g, sf, 18.f, y, float(w - 36), 38.f,
@@ -709,52 +736,51 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
    DrawButton(g, sf, 18.f, y, m2, 26.f, L"性格：" + std::wstring(kArch[std::clamp(snapshot.hypnoArchetype, 0, 3)]), CmdCycleArchetype, 0, false, false, false, 11.f, false, 6.f);
    DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 26.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 11.f, false, 6.f);
   } else {
-   // Camera App tab inside smartphone (desktop First-Person + Ryu Head Hide!)
-   DrawStr(g, L"相機 / 第一人稱", 18.f, y, float(w - 36), 24.f, 15.f, kTextMain, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
-   y += 32.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 34.f,
-              snapshot.firstPersonEnabled ? L"● 第一人稱：開 (F6)" : L"○ 環繞視角 ↔ 第一人稱 (F6)",
-              CmdToggleFp, 0, snapshot.firstPersonEnabled, false, false, 12.f, false, 9.f);
-   y += 40.f;
+   // Camera & Settings App tab inside smartphone
+   DrawStr(g, L"相機 / 實況設定", 18.f, y, float(w - 36), 22.f, 14.5f, kTextMain, Gdiplus::FontStyleBold, Gdiplus::StringAlignmentCenter);
+   y += 28.f;
    DrawButton(g, sf, 18.f, y, float(w - 36), 32.f,
-              snapshot.controlledVisibility == 1 ? L"● 罪袋頭部：已隱藏" : L"○ 隱藏罪袋頭部",
-              CmdToggleHead, 0, false, snapshot.controlledVisibility == 1, false, 12.f, false, 9.f);
-   y += 38.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 28.f,
-              snapshot.hypnoHideGameUi ? L"● 隱藏原版技能 UI：開" : L"○ 隱藏原版技能 UI：關",
-              CmdToggleHideGameUi, 0, false, snapshot.hypnoHideGameUi, false, 11.5f, false, 7.f);
+              snapshot.firstPersonEnabled ? L"● 第一人稱：開 (F6)" : L"○ 環繞視角 ↔ 第一人稱 (F6)",
+              CmdToggleFp, 0, snapshot.firstPersonEnabled, false, false, 11.5f, false, 8.f);
+   y += 37.f;
+   static const wchar_t* kVis[]{L"全部顯示", L"隱藏罪袋頭", L"僅陰莖顯示", L"全部隱藏"};
+   DrawButton(g, sf, 18.f, y, float(w - 36), 30.f,
+              L"男主身體：" + std::wstring(kVis[std::clamp(snapshot.controlledVisibility, 0, 3)]) + L" ▾",
+              CmdCycleVis, 0, false, snapshot.controlledVisibility != 0, false, 11.5f, false, 8.f);
+   y += 35.f;
+   const float m2 = (float(w - 36) - 6.f) * 0.5f;
+   DrawButton(g, sf, 18.f, y, m2, 27.f, snapshot.hypnoHideGameUi ? L"● 隱藏原版UI" : L"○ 隱藏原版UI", CmdToggleHideGameUi, 0, false, snapshot.hypnoHideGameUi, false, 10.5f, false, 6.f);
+   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 27.f, snapshot.firstPersonAutoHideHead ? L"● FP自動隱頭" : L"○ FP自動隱頭", CmdFpAutoHide, 0, false, snapshot.firstPersonAutoHideHead, false, 10.5f, false, 6.f);
+   y += 32.f;
+   DrawButton(g, sf, 18.f, y, m2, 27.f, snapshot.breastEnabled ? L"● 胸部物理:開" : L"○ 胸部物理:關", CmdToggleBreast, 0, false, snapshot.breastEnabled, false, 10.5f, false, 6.f);
+   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 27.f, snapshot.soundLink ? L"● 音效語音:開" : L"○ 音效語音:關", CmdToggleSound, 0, false, snapshot.soundLink, false, 10.5f, false, 6.f);
    y += 33.f;
-   DrawButton(g, sf, 18.f, y, float(w - 36), 28.f,
-              snapshot.firstPersonAutoHideHead ? L"● 第一人稱自動隱藏頭部" : L"○ 第一人稱自動隱藏頭部",
-              CmdFpAutoHide, 0, false, snapshot.firstPersonAutoHideHead, false, 11.5f, false, 7.f);
-   y += 34.f;
 
-   DrawStr(g, L"第一人稱視線目標", 18.f, y, float(w - 36), 18.f, 11.f, kTextMuted);
-   y += 20.f;
+   DrawStr(g, L"第一人稱視線目標", 18.f, y, float(w - 36), 17.f, 10.5f, kTextMuted);
+   y += 19.f;
    static const wchar_t* kLook[]{L"看女角臉", L"結合／胸", L"跟隨頭部"};
    const float lw = (float(w - 36) - 8.f) / 3.f;
    for (int i = 0; i < 3; ++i) {
-    DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 26.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 11.f, false, 6.f);
+    DrawButton(g, sf, 18.f + i * (lw + 4.f), y, lw, 25.f, kLook[i], CmdFpLookMode, i, false, snapshot.firstPersonLookMode == i, false, 10.5f, false, 6.f);
    }
-   y += 32.f;
+   y += 31.f;
 
    wchar_t b0[16]{}, b1[16]{}, b2[16]{};
    swprintf_s(b0, L"%.0f cm", snapshot.firstPersonEyeForwardCm);
    swprintf_s(b1, L"%.0f cm", snapshot.firstPersonEyeUpCm);
    swprintf_s(b2, L"%.0f°", snapshot.firstPersonFovDeg);
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"前後偏移", b0, CmdFpSlider, 0, snapshot.firstPersonEyeForwardCm, -20.f, 30.f, 1.f, kPink);
-   y += 27.f;
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"上下偏移", b1, CmdFpSlider, 1, snapshot.firstPersonEyeUpCm, -20.f, 20.f, 1.f, kPink);
-   y += 27.f;
-   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 25.f, L"視野 FOV", b2, CmdFpSlider, 2, snapshot.firstPersonFovDeg, 40.f, 100.f, 1.f, kCyan);
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 24.f, L"前後偏移", b0, CmdFpSlider, 0, snapshot.firstPersonEyeForwardCm, -20.f, 30.f, 1.f, kPink);
+   y += 26.f;
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 24.f, L"上下偏移", b1, CmdFpSlider, 1, snapshot.firstPersonEyeUpCm, -20.f, 20.f, 1.f, kPink);
+   y += 26.f;
+   DrawPhoneSlider(g, sf, 18.f, y, float(w - 36), 24.f, L"視野 FOV", b2, CmdFpSlider, 2, snapshot.firstPersonFovDeg, 40.f, 100.f, 1.f, kCyan);
    y += 32.f;
 
-   const float m2 = (float(w - 36) - 6.f) * 0.5f;
-   DrawButton(g, sf, 18.f, y, m2, 30.f, L"↺ 重設視角", CmdFpResetLook, 0, false, false, false, 12.f, false, 7.f);
-   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 30.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 12.f, false, 7.f);
-   y += 34.f;
+   DrawButton(g, sf, 18.f, y, m2, 29.f, L"↺ 重設視角", CmdFpResetLook, 0, false, false, false, 11.5f, false, 7.f);
+   DrawButton(g, sf, 18.f + m2 + 6.f, y, m2, 29.f, L"收起手機", CmdTogglePhone, 0, false, false, false, 11.5f, false, 7.f);
+   y += 33.f;
    DrawStr(g, snapshot.firstPersonEnabled ? L"左/右拖轉頭 · 滾輪調 FOV" : L"左拖旋轉 · 中拖平移 · 滾輪縮放",
-           16.f, y, float(w - 32), 18.f, 10.5f, kTextDim, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
+           16.f, y, float(w - 32), 18.f, 10.f, kTextDim, Gdiplus::FontStyleRegular, Gdiplus::StringAlignmentCenter);
   }
   // Home gesture bar
   FillRound(g, float(w) * 0.5f - 40.f, float(h - 15), 80.f, 4.f, 2.f, C(150, 210, 190, 218));
@@ -763,23 +789,25 @@ void RenderPhone(int originX, int originY, int clientW, int clientH) {
  const int sx = originX + std::max(0, clientW - w - 16);
  const int sy = originY + std::max(72, clientH - h - (raised ? 16 : 0));
  PushLayered(phoneWnd, sf, sx, sy);
- SetWindowPos(phoneWnd, HWND_TOP, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+ SetWindowPos(phoneWnd, HWND_TOPMOST, sx, sy, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void UpdateInteractiveStyle(bool interactive) {
+ if (styleInitialized && interactive == lastInteractive) return;
+ styleInitialized = true;
+ lastInteractive = interactive;
  HWND list[]{topWnd, leftWnd, phoneWnd};
  for (HWND h : list) {
   if (!h) continue;
   LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
   if (interactive) ex &= ~LONG_PTR(WS_EX_TRANSPARENT);
   else ex |= LONG_PTR(WS_EX_TRANSPARENT) | LONG_PTR(WS_EX_NOACTIVATE);
+  if (h == phoneWnd) {
+   if (interactive) ex &= ~LONG_PTR(WS_EX_NOACTIVATE);
+   else ex |= LONG_PTR(WS_EX_NOACTIVATE);
+  }
   SetWindowLongPtrW(h, GWL_EXSTYLE, ex);
- }
- if (phoneWnd) {
-  LONG_PTR ex = GetWindowLongPtrW(phoneWnd, GWL_EXSTYLE);
-  if (interactive) ex &= ~LONG_PTR(WS_EX_NOACTIVATE);
-  else ex |= LONG_PTR(WS_EX_NOACTIVATE);
-  SetWindowLongPtrW(phoneWnd, GWL_EXSTYLE, ex);
+  SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
  }
 }
 
@@ -899,6 +927,12 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   case CmdLanguageMenu: ChooseLanguage(hwnd); break;
   case CmdToggleFp: execute({Action::FirstPersonToggle}); break;
   case CmdToggleHead: execute({Action::ControlledVisibility, -1}); break;
+  case CmdCycleVis: execute({Action::ControlledVisibility, (snapshot.controlledVisibility + 1) % 4}); break;
+  case CmdCommand: execute({Action::HypnoAction, 3, float(snapshot.hypnoWeakPoint)}); break;
+  case CmdEjaculate: execute({Action::LiquidTest}); break;
+  case CmdClothRestoreLast: execute({Action::ClothPullRestoreLast}); break;
+  case CmdToggleBreast: execute({Action::BreastEnabled}); break;
+  case CmdToggleSound: execute({Action::SoundLink}); break;
   case CmdTogglePhone: phoneOpen = (hit.param != 0) ? (hit.param > 0) : !phoneOpen; break;
   case CmdPhoneTab: phoneTab = std::clamp(hit.param, 0, 1); break;
   case CmdOpenAdvanced: {

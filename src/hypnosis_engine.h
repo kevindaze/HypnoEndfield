@@ -31,7 +31,10 @@ enum class HypnoMode : int {
     Sleep = 1,         // 睡眠
     Lover = 2,         // 戀人
     Nympho = 3,        // 癡女化
-    TimeStop = 4       // 時間停止
+    TimeStop = 4,      // 時間停止
+    MemoryErase = 5,   // 記憶消除
+    IgnoreSense = 6,   // 認識阻害
+    Xray = 7           // 透視
 };
 
 enum class Archetype : int {
@@ -134,6 +137,9 @@ inline constexpr std::string_view ModeNameZh(HypnoMode m) noexcept {
         case HypnoMode::Lover:       return "戀人";
         case HypnoMode::Nympho:      return "癡女化";
         case HypnoMode::TimeStop:    return "時間停止";
+        case HypnoMode::MemoryErase: return "記憶消除";
+        case HypnoMode::IgnoreSense: return "認識阻害";
+        case HypnoMode::Xray:        return "透視";
     }
     return "常識改變";
 }
@@ -202,6 +208,20 @@ inline constexpr EaiExpressionDirective ExpressionForStageAndMode(Stage s, Hypno
         case HypnoMode::TimeStop:
             d.gazeHold = true;
             d.pupilShrink = true;
+            return d;
+        case HypnoMode::MemoryErase:
+            d.gazeMode = 4;
+            d.pupilShrink = true;
+            d.blushMode = 0;
+            return d;
+        case HypnoMode::IgnoreSense:
+            d.gazeMode = 4;
+            d.gazeHold = true;
+            d.mouthMode = 0;
+            d.blushMode = 1;
+            d.blushIndex = 3;
+            return d;
+        case HypnoMode::Xray:
             return d;
     }
     return d;
@@ -346,8 +366,8 @@ struct SessionState {
     void Tick(float dt) noexcept {
         if (!std::isfinite(dt) || dt <= 0.0f) return;
         dt = std::min(dt, 0.2f);
-        // Once in Obedient (>=95) or TimeStop mode (>=40), hypnosis locks until SnapRelease
-        if (depth >= 95.0f || (activeMode == HypnoMode::TimeStop && depth >= 40.0f)) return;
+        // Once in Obedient (>=95), TimeStop, or IgnoreSense mode (>=40), hypnosis locks until SnapRelease
+        if (depth >= 95.0f || ((activeMode == HypnoMode::TimeStop || activeMode == HypnoMode::IgnoreSense) && depth >= 40.0f)) return;
         const float decay = ArchetypeDecayPerSec(archetype) * (trappedInTrance ? 0.5f : 1.0f);
         depth = std::max(0.0f, depth - decay * dt);
         arousal = std::max(0.0f, arousal - 1.2f * dt);

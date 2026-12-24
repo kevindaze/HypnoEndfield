@@ -133,9 +133,54 @@ const wchar_t* T(const wchar_t* text){
 void SetExpanded(HWND window,bool open);void Tick(HWND window);
 #include "hypno_hud.inc"
 void SetExpanded(HWND window,bool open){if(open==expanded&&editing==open)return;
- HWND target=(hypnoGameUi&&!vrPanelOpen.load()&&HypnoHud::phoneWnd)?HypnoHud::phoneWnd:window;
- if(open){if(!owner||!IsWindow(owner))return;GetClipCursor(&savedClip);ownerWasEnabled=IsWindowEnabled(owner)!=FALSE;if(hypnoGameUi&&!vrPanelOpen.load())HypnoHud::UpdateInteractiveStyle(true);SetWindowLongPtrW(target,GWL_EXSTYLE,GetWindowLongPtrW(target,GWL_EXSTYLE)&~LONG_PTR(WS_EX_NOACTIVATE));if(ownerWasEnabled)EnableWindow(owner,FALSE);ShowWindow(target,SW_SHOW);if(!SetForegroundWindow(target)){if(ownerWasEnabled)EnableWindow(owner,TRUE);SetWindowLongPtrW(target,GWL_EXSTYLE,GetWindowLongPtrW(target,GWL_EXSTYLE)|WS_EX_NOACTIVATE);if(hypnoGameUi&&!vrPanelOpen.load())HypnoHud::UpdateInteractiveStyle(false);expanded=false;editing=false;modalError=T(L"無法取得 UI 焦點，請按 Num0 重試");return;}SetFocus(target);ClipCursor(nullptr);cursorIncrements=0;while(cursorIncrements<16){++cursorIncrements;if(ShowCursor(TRUE)>=0)break;}SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));editing=true;expanded=true;modalError.clear();}
- else {DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);bool ourForeground=pid==GetCurrentProcessId();editing=false;expanded=false;ReleaseCapture();mouseCaptured=false;dragField=-1;dragging=false;while(cursorIncrements>0){ShowCursor(FALSE);--cursorIncrements;}if(ownerWasEnabled&&IsWindow(owner))EnableWindow(owner,TRUE);ownerWasEnabled=false;SetWindowLongPtrW(window,GWL_EXSTYLE,GetWindowLongPtrW(window,GWL_EXSTYLE)|WS_EX_NOACTIVATE);HypnoHud::UpdateInteractiveStyle(false);if(ourForeground&&IsWindow(owner)){SetForegroundWindow(owner);ClipCursor(((boneGizmoEnabled||snapshot.clothPullEnabled)&&snapshot.freeCameraEnabled)?nullptr:&savedClip);}}
+ const bool useHud=(hypnoGameUi&&!vrPanelOpen.load()&&HypnoHud::phoneWnd);
+ HWND target=useHud?HypnoHud::phoneWnd:window;
+ if(open){
+  if(!owner||!IsWindow(owner))return;
+  GetClipCursor(&savedClip);
+  ownerWasEnabled=IsWindowEnabled(owner)!=FALSE;
+  editing=true;expanded=true;modalError.clear();
+  if(useHud){
+   HypnoHud::phoneOpen=true;
+   RECT cr{};POINT org{};
+   if(GetClientRect(owner,&cr)&&ClientToScreen(owner,&org)){
+    HypnoHud::UpdateAll(window,GetCurrentProcessId());
+   }
+   HypnoHud::UpdateInteractiveStyle(true);
+  }
+  SetWindowLongPtrW(target,GWL_EXSTYLE,GetWindowLongPtrW(target,GWL_EXSTYLE)&~LONG_PTR(WS_EX_NOACTIVATE));
+  if(ownerWasEnabled)EnableWindow(owner,FALSE);
+  ShowWindow(target,SW_SHOW);
+  const DWORD fgTid=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
+  const DWORD myTid=GetCurrentThreadId();
+  if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,TRUE);
+  const BOOL fgOk=SetForegroundWindow(target);
+  SetFocus(target);
+  if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,FALSE);
+  if(!fgOk){
+   // Keep HUD visible and interactive even if Windows blocks foreground transfer.
+   modalError=T(L"已開啟 UI（若焦點未切換請再點一下手機）");
+  }
+  ClipCursor(nullptr);
+  cursorIncrements=0;
+  while(cursorIncrements<16){++cursorIncrements;if(ShowCursor(TRUE)>=0)break;}
+  SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
+ }
+ else {
+  DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+  bool ourForeground=pid==GetCurrentProcessId();
+  editing=false;expanded=false;
+  ReleaseCapture();mouseCaptured=false;dragField=-1;dragging=false;
+  while(cursorIncrements>0){ShowCursor(FALSE);--cursorIncrements;}
+  if(ownerWasEnabled&&IsWindow(owner))EnableWindow(owner,TRUE);
+  ownerWasEnabled=false;
+  SetWindowLongPtrW(window,GWL_EXSTYLE,GetWindowLongPtrW(window,GWL_EXSTYLE)|WS_EX_NOACTIVATE);
+  HypnoHud::UpdateInteractiveStyle(false);
+  if(ourForeground&&IsWindow(owner)){
+   SetForegroundWindow(owner);
+   ClipCursor(((boneGizmoEnabled||snapshot.clothPullEnabled)&&snapshot.freeCameraEnabled)?nullptr:&savedClip);
+  }
+ }
  scroll=0;if(execute)execute({Action::UiMode,0,open?1.f:0.f});
 }
 bool namingPair=false;
@@ -2791,7 +2836,7 @@ void RenderClothPullWindow(HWND panelWnd){
  HWND insertAfter=(panelWnd&&IsWindowVisible(panelWnd))?panelWnd:HWND_TOP;
  SetWindowPos(clothPullWindow,insertAfter,origin.x,origin.y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
 }
-void Tick(HWND window){if(closing||fileDialogOpen||popupMenuOpen){if(expressionGaugeWindow)ShowWindow(expressionGaugeWindow,SW_HIDE);if(attachmentMarkerWindow)ShowWindow(attachmentMarkerWindow,SW_HIDE);if(boneGizmoWindow)ShowWindow(boneGizmoWindow,SW_HIDE);if(footPlaneWindow)ShowWindow(footPlaneWindow,SW_HIDE);CancelClothPullDragIfActive();if(clothPullWindow)ShowWindow(clothPullWindow,SW_HIDE);return;}if(readSnapshot)snapshot=readSnapshot();static ULONGLONG langCheck=0;const auto now=GetTickCount64();if(now>=langCheck){langCheck=now+1500;LoadLanguage();}HWND foreground=GetForegroundWindow();DWORD pid=0;GetWindowThreadProcessId(foreground,&pid);if(!editing&&pid==GetCurrentProcessId()&&foreground!=window&&GetAncestor(foreground,GA_ROOT)!=window){HWND root=GetAncestor(foreground,GA_ROOT);if(IsWindow(root)&&IsWindowVisible(root))owner=root;}
+void Tick(HWND window){if(closing||fileDialogOpen||popupMenuOpen){if(expressionGaugeWindow)ShowWindow(expressionGaugeWindow,SW_HIDE);if(attachmentMarkerWindow)ShowWindow(attachmentMarkerWindow,SW_HIDE);if(boneGizmoWindow)ShowWindow(boneGizmoWindow,SW_HIDE);if(footPlaneWindow)ShowWindow(footPlaneWindow,SW_HIDE);CancelClothPullDragIfActive();if(clothPullWindow)ShowWindow(clothPullWindow,SW_HIDE);return;}if(readSnapshot)snapshot=readSnapshot();static ULONGLONG langCheck=0;const auto now=GetTickCount64();if(now>=langCheck){langCheck=now+1500;LoadLanguage();}HWND foreground=GetForegroundWindow();DWORD pid=0;GetWindowThreadProcessId(foreground,&pid);if(!editing&&pid==GetCurrentProcessId()&&foreground!=window&&GetAncestor(foreground,GA_ROOT)!=window){HWND root=GetAncestor(foreground,GA_ROOT);if(IsWindow(root)&&IsWindowVisible(root)&&!HypnoHud::IsHudHwnd(root))owner=root;}
  bool down=((GetAsyncKeyState(VK_NUMPAD0)&0x8000)!=0)||((GetAsyncKeyState(VK_F1)&0x8000)!=0)||(snapshot.noNumpadActive&&((GetAsyncKeyState('0')&0x8000)!=0));bool desired=expanded;if(ToggleOpen(down,pid==GetCurrentProcessId()&&owner,previousNum0,desired)){visible=true;SetExpanded(window,desired);}if(editing&&pid!=GetCurrentProcessId()&&!vrPanelOpen.load())SetExpanded(window,false);
  UpdateAttachmentMarkerWindow(pid);
  UpdateExpressionGauge(pid);

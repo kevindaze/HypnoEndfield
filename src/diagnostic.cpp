@@ -2403,9 +2403,19 @@ void PanelExecute(InteractionPanel::Command command){std::lock_guard lock(gate);
   break;
  }
  case A::HypnoMode:{
-  hypnoSession.activeMode=static_cast<HypnoEndfield::HypnoMode>(std::clamp(index,0,4));
+  const int mIdx=std::clamp(index,0,7);
+  hypnoSession.activeMode=static_cast<HypnoEndfield::HypnoMode>(mIdx);
+  if(mIdx==5){hypnoSession.resistance=0.f;hypnoStatus="記憶消除：目標抵抗歸零，不會察覺異狀";}
+  else if(mIdx==6){hypnoSession.resistance=0.f;hypnoStatus="認識阻害：警戒鎖定歸零";}
+  else if(mIdx==7){
+   const int next=(controlledVis.mode==2)?0:2;
+   firstPerson.fpHidHead=false;
+   SetControlledVisibilityMode(next);
+   hypnoStatus=next==2?"透視模式：主控僅保留陰莖顯示":"透視模式：已還原主控身體";
+  }else{
+   hypnoStatus="催眠模式："+std::string(HypnoEndfield::ModeNameZh(hypnoSession.activeMode));
+  }
   SyncHypnoExpression(true);
-  hypnoStatus="催眠模式："+std::string(HypnoEndfield::ModeNameZh(hypnoSession.activeMode));
   panelStatus=hypnoStatus;
   break;
  }
@@ -2718,7 +2728,7 @@ void PanelExecute(InteractionPanel::Command command){std::lock_guard lock(gate);
  case A::ReorderAnimation:{auto order=animationOrder;auto it=std::find(order.begin(),order.end(),command.text);if(it==order.end()||index<0||index>=int(order.size())){panelStatus="排序無效";break;}auto key=*it;order.erase(it);order.insert(order.begin()+index,key);panelStatus=ReorderAnimations(order)?"動畫順序已儲存":"排序失敗";break;}
  case A::Export:{if(!workflow.ready){panelStatus="請先準備匯出";break;}try{auto path=std::filesystem::path(std::u8string(command.text.begin(),command.text.end()));std::ofstream out(path,std::ios::binary|std::ios::trunc);out<<Workflow::Export(workflow.prepared).dump(2);out.flush();if(out.good())lastExportPath=command.text;panelStatus=out.good()?"校準 JSON 已匯出":"匯出失敗";}catch(...){panelStatus="匯出失敗";}break;}
  case A::ImportSetting:{if(index<0||index>=9)break;try{auto path=std::filesystem::path(std::u8string(command.text.begin(),command.text.end()));if(std::filesystem::file_size(path)>4194304){panelStatus="設定超過 4 MB";break;}std::ifstream in(path);Presets::Entry entry;if(!Workflow::Import(Presets::Json::parse(in),entry)){panelStatus="校準設定 JSON 無效";break;}entry.name=presetBank.slots[index].name;presetBank.slots[index]=entry;bankChanged=true;panelStatus=SavePanelSettings()?"設定 JSON 已讀入此槽":"已讀入，但保存失敗";}catch(...){panelStatus="無法讀取設定 JSON";}break;}
- case A::UiMode:presetKeys.fill(true);panelStatus=command.value>0?"UI 操作模式：Num0／Esc 返回遊戲":"已返回遊戲";break;
+ case A::UiMode:presetKeys.fill(true);Log(std::string("[PanelUi] UiMode=")+(command.value>0?"open":"close")+" hypnoHud="+std::to_string(InteractionPanel::IsHypnoGameUi()));panelStatus=command.value>0?"UI 操作模式：Num0／F1／Esc 返回遊戲":"已返回遊戲";break;
  case A::Connect:if(Connect()==BE_Result_Ok){targetsPending=true;panelStatus="已連接，等待隊伍掃描";}break;
  case A::Scan:if(hook){targetsPending=true;panelStatus="已排入隊伍掃描";}else panelStatus="請先連接入口";break;
  case A::Stop:if(pendingPreviewMain==mainActor)pendingPreview=false;if(pose.pins&&pose.mode==Mode::Custom&&(mainActor||pose.controlledClip)){QueueCalibrationStop(mainActor);panelStatus="停止已排隊，等待 Gameplay 還原";break;}pendingSelectionStop=false;pendingTimeline=false;pendingSeek.reset();pendingPreview=false;pendingStart=pendingPreset=-1;armed=false;restoreRequested=true;panelStatus="停止已排隊，等待 Gameplay 還原";break;

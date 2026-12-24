@@ -1732,8 +1732,8 @@ void PumpClothPull(float dt) {
  int dummyField = -1;
  InteractionPanel::ReadBonePreviewFocus(boneAdjustMode, dummyKey, dummyField);
 
- // Strict prerequisite: ONLY active in Free Camera when Bone Adjustment Mode is OFF.
- const bool allowed = clothPull.enabled && freeCamera.enabled && !boneAdjustMode &&
+ // Active in Free Camera OR HypnoWorker H-scene orbit camera when Bone Adjustment Mode is OFF.
+ const bool allowed = clothPull.enabled && (freeCamera.enabled || FreeCameraInput::orbitActive.load()) && !boneAdjustMode &&
                       !InteractionPanel::Editing() && GameFocused();
  if (!allowed) {
   ClothPullAbortProbe();

@@ -453,9 +453,10 @@ void ApplyFirstPersonCameraView(float dt) {
 
 bool ShouldHideHypnoGameUi() {
  if (!firstPerson.hypnoHideGameUi || freeCamera.enabled || vrState.active) return false;
+ if (!Call(Main)) return false;
+ if (InteractionPanel::IsHypnoGameUi()) return true;
  if (firstPerson.enabled) return true;
  if (pose.pins && pose.mode == Mode::Custom) return true;
- if (InteractionPanel::Editing() && InteractionPanel::IsHypnoGameUi()) return true;
  return false;
 }
 

@@ -78,21 +78,25 @@ bool InstallCameraInput(){
  cameraInputReady=true;return true;
 }
 void RestoreCameraUi(){
+ const size_t n=freeCamera.hiddenCanvases.size();
  for(auto& item:freeCamera.hiddenCanvases)if(Living(item.canvas))WriteValue(SetUiEnabled,item.canvas,item.enabled);
  freeCamera.hiddenCanvases.clear();freeCamera.uiPins.reset();freeCamera.uiScanAt=0;
+ if(n>0)Log("[GameUiHide] Restored canvases="+std::to_string(n));
 }
 void PumpCameraUi(bool extraHide=false){
  if(!freeCamera.hideUi&&!extraHide){if(freeCamera.uiPins)RestoreCameraUi();return;}
  auto now=GetTickCount64();if(freeCamera.uiScanAt&&now-freeCamera.uiScanAt<250)return;freeCamera.uiScanAt=now;
- if(!uiCanvas.type_object){Log("Free camera: Canvas contract unavailable; UI remains visible");return;}
+ if(!uiCanvas.type_object){static bool logged=false;if(!logged){logged=true;Log("[GameUiHide] Canvas contract unavailable; UI remains visible");}return;}
  void* args[]{uiCanvas.type_object};auto array=Call(FindCanvases,nullptr,args);int count=0;int dimension=0;void* lengthArgs[]{&dimension};
  if(!array||!Value(Length,array,count,lengthArgs)||count<0||count>4096)return;
  if(!freeCamera.uiPins)freeCamera.uiPins=std::make_unique<Pins>();
+ int newlyHidden=0;std::string sampleNames;
  for(int i=0;i<count;++i){void* indexArgs[]{&i};auto canvas=Call(Item,array,indexArgs);if(!Living(canvas))continue;
  auto found=std::find_if(freeCamera.hiddenCanvases.begin(),freeCamera.hiddenCanvases.end(),[&](auto& item){return item.canvas==canvas;});
- if(found==freeCamera.hiddenCanvases.end()){bool enabled=false;if(!Value(UiEnabled,canvas,enabled))continue;auto pinned=freeCamera.uiPins->Keep(canvas);if(!pinned)continue;freeCamera.hiddenCanvases.push_back({pinned,enabled});}
+ if(found==freeCamera.hiddenCanvases.end()){bool enabled=false;if(!Value(UiEnabled,canvas,enabled))continue;auto pinned=freeCamera.uiPins->Keep(canvas);if(!pinned)continue;freeCamera.hiddenCanvases.push_back({pinned,enabled});if(enabled){++newlyHidden;if(sampleNames.size()<220)sampleNames+=(sampleNames.empty()?"":",")+ObjectName(canvas);}}
  WriteValue(SetUiEnabled,canvas,false);
  }
+ if(newlyHidden>0){Log("[GameUiHide] found="+std::to_string(count)+" newly_hidden="+std::to_string(newlyHidden)+" total_tracked="+std::to_string(freeCamera.hiddenCanvases.size())+" sample="+sampleNames);}
 }
 void StopFreeCamera(const char* status="自由相機已關閉"){
  RestoreCameraUi();
