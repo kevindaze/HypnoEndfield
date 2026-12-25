@@ -10,7 +10,7 @@
 #include "overlay_panel.h"
 #include "free_camera_math.h"
 namespace FreeCameraInput {
-inline std::atomic_bool blocked{false},enabled{false},fpActive{false},orbitActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
+inline std::atomic_bool blocked{false},enabled{false},fpActive{false},orbitActive{false},hSceneActive{false},phoneModeActive{false},ready{false},focusLost{false},toggleHeld{false},escapeHeld{false},escapeRequested{false};
 inline std::atomic_bool noNumpadMode{false},inBuildingMode{false},textInputFocused{false};
 inline std::atomic<int> alpha0KeyCode{48},alpha9KeyCode{57};
 inline std::atomic<int> hotkey{VK_F9},toggleRequests{0},panelToggleRequests{0},lastPanelToggleVk{0},mouseX{0},mouseY{0};
@@ -44,6 +44,20 @@ inline int PanelToggleSlot(int vk){
  if(vk==VK_INSERT)return 2;
  if(vk=='0'&&NoNumpadActive())return 3;
  return -1;
+}
+inline std::atomic_bool rightClickToggleHeld{false};
+inline std::atomic<ULONGLONG> rightClickRawAt{0};
+inline void ObserveRightClickHypnoToggle(bool down,bool focused,ULONGLONG now,bool raw){
+ // HypnoWorker 1.4 exact UX: Right-Click toggles Hypnosis Phone Mode (outside H-scene / FreeCam / HUD buttons)
+ const bool allow=focused&&!enabled.load()&&!hSceneActive.load()&&!fpActive.load()&&!InteractionPanel::MouseOver();
+ const ULONGLONG prevRaw=rightClickRawAt.load();
+ if(!raw&&prevRaw&&now>=prevRaw&&now-prevRaw<ShortcutDeliveryWindow)return;
+ if(raw)rightClickRawAt=now;
+ const bool wasDown=rightClickToggleHeld.exchange(down);
+ if(down&&!wasDown&&allow){
+  lastPanelToggleVk=VK_RBUTTON;
+  ++panelToggleRequests;
+ }
 }
 
 inline void ObservePanelToggle(int vk,bool down,bool focused,ULONGLONG now,bool raw){
@@ -131,7 +145,11 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   auto& mouse=input.data.mouse;USHORT flags=mouse.usButtonFlags;
   for(auto item:{std::array<int,3>{VK_LBUTTON,RI_MOUSE_LEFT_BUTTON_DOWN,RI_MOUSE_LEFT_BUTTON_UP},{VK_RBUTTON,RI_MOUSE_RIGHT_BUTTON_DOWN,RI_MOUSE_RIGHT_BUTTON_UP},{VK_MBUTTON,RI_MOUSE_MIDDLE_BUTTON_DOWN,RI_MOUSE_MIDDLE_BUTTON_UP},{VK_XBUTTON1,RI_MOUSE_BUTTON_4_DOWN,RI_MOUSE_BUTTON_4_UP},{VK_XBUTTON2,RI_MOUSE_BUTTON_5_DOWN,RI_MOUSE_BUTTON_5_UP}}){if(flags&item[1])RawButton(item[0],true,now);if(flags&item[2])RawButton(item[0],false,now);}
   ++mousePackets;lastMouse=now;
-  const bool hypnoCam=(orbitActive||fpActive)&&Focused()&&!InteractionPanel::MouseOver();
+  // Right-click enters/exits Hypnosis Phone Mode (matches HypnoWorker 1.4!)
+  if(flags&RI_MOUSE_RIGHT_BUTTON_DOWN)ObserveRightClickHypnoToggle(true,Focused(),now,true);
+  if(flags&RI_MOUSE_RIGHT_BUTTON_UP)ObserveRightClickHypnoToggle(false,Focused(),now,true);
+  const bool inHScene=hSceneActive.load()||orbitActive.load()||fpActive.load();
+  const bool hypnoCam=inHScene&&Focused()&&!InteractionPanel::MouseOver();
   if((flags&RI_MOUSE_MIDDLE_BUTTON_DOWN)&&hypnoCam){
    const auto prev=lastMidDownAt.exchange(now);
    if(prev&&now>=prev&&now-prev<=380){++orbitMidDblClicks;lastMidDownAt=0;}
@@ -141,7 +159,9 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
   if(((own&&enabled&&keys[VK_RBUTTON])||(hypnoCam&&fpActive&&(keys[VK_RBUTTON]||keys[VK_LBUTTON])))&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){mouseX+=mouse.lLastX;mouseY+=mouse.lLastY;}
   if(orbitActive&&Focused()&&!InteractionPanel::MouseOver()&&(keys[VK_LBUTTON]||keys[VK_MBUTTON])&&!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){orbitDx+=mouse.lLastX;orbitDy+=mouse.lLastY;}
   if(suppress){mouse.lLastX=mouse.lLastY=0;mouse.usButtonFlags=mouse.usButtonData=0;mouse.ulRawButtons=0;++filteredPackets;}
-  else if((orbitActive||fpActive)&&!InteractionPanel::Editing()&&Focused()){
+  else if(inHScene&&Focused()){
+   // During H-scenes (EVEN when HUD is open!), ALWAYS block LMB/MMB/wheel (and RMB in FP)
+   // so clicking/dragging to orbit NEVER triggers game attack!
    const bool blockR=fpActive&&(keys[VK_RBUTTON]||(flags&(RI_MOUSE_RIGHT_BUTTON_DOWN|RI_MOUSE_RIGHT_BUTTON_UP)));
    const bool blockL=keys[VK_LBUTTON]||(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP));
    const bool blockM=keys[VK_MBUTTON]||(flags&(RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_MIDDLE_BUTTON_UP));
@@ -153,6 +173,14 @@ inline bool ProcessRaw(RAWINPUT& input,size_t available,bool own,bool suppress,U
     if(wheelEvt)mouse.usButtonData=0;
     ++filteredPackets;
    }
+  }
+  else if(phoneModeActive.load()&&Focused()){
+   // HypnoWorker 1.4 exact UX: while in Hypnosis Phone Mode, camera rotation stays LOCKED
+   // (WASD keyboard still walks freely, right-click toggles back out to mouse look!)
+   mouse.lLastX=mouse.lLastY=0;
+   const USHORT mask=RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_RIGHT_BUTTON_DOWN|RI_MOUSE_RIGHT_BUTTON_UP;
+   mouse.usButtonFlags&=~mask;
+   ++filteredPackets;
   }
   return true;
  }
@@ -186,6 +214,7 @@ template<class Read> inline void Poll(Read read,bool own,ULONGLONG now){
  const int key=hotkey.load();
  ObserveShortcut(key,(read(key)&0x8000)!=0,own,now,false);
  const bool focusedNow=Focused();
+ ObserveRightClickHypnoToggle((read(VK_RBUTTON)&0x8000)!=0,focusedNow,now,false);
  ObservePanelToggle(VK_F1,(read(VK_F1)&0x8000)!=0,focusedNow,now,false);
  ObservePanelToggle(VK_NUMPAD0,(read(VK_NUMPAD0)&0x8000)!=0,focusedNow,now,false);
  ObservePanelToggle(VK_INSERT,(read(VK_INSERT)&0x8000)!=0,focusedNow,now,false);

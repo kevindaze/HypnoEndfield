@@ -216,10 +216,12 @@ float4 PSMain(VSOut i) : SV_TARGET {
   // Multiplicative color transfer matches ANY Valley IV NPC (fair / ivory / cool / olive / wheat / deep brown)
   float3 ratio = targetLin / baseLin;
   float3 skinCol = raw * ratio;
-  skinCol = skinCol / (1.0 + 0.10 * skinCol);
+  // Subtle warmth lift restores lively anime skin saturation matching Endfield characters
+  float lum = dot(skinCol, float3(0.299, 0.587, 0.114));
+  skinCol = lerp(float3(lum, lum, lum), skinCol, 1.18);
   // Melanin-aware intimate pigment: fair -> soft rosy-pink, tan -> terracotta-rose, dark -> cocoa-berry
-  float3 intimateCol = targetLin * float3(0.78, 0.36, 0.34);
-  albedo = lerp(skinCol, intimateCol, blush * 0.55);
+  float3 intimateCol = targetLin * float3(0.84, 0.36, 0.34);
+  albedo = lerp(skinCol, intimateCol, blush * 0.62);
 
   // Stage 1 fitted Endfield sports bra & panties in Perlica A-pose rest space (tight cup/ribcage fit, zero arm/armpit spill!)
   if (gCamPos.w > 0.5) {
@@ -285,21 +287,21 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- // Perlica1.1 soft NPR ramp + warm peach-taupe terminator scatter for living 3D depth
- float cel = smoothstep(0.25, 0.65, halfL);
- float sss = exp(-pow((halfL - 0.44) * 4.6, 2.0)) * (gCamPos.w > 0.5 ? 0.04 : 0.08);
- float3 shadeColor = albedo * float3(0.82, 0.70, 0.65) + float3(sss * 0.28, sss * 0.10, sss * 0.08);
- float3 litColor = albedo * float3(1.03, 1.00, 0.98);
+ // Endfield HDR ACES-compensated NPR skin ramp: crisp warm peach shadow -> sunlit creamy ivory!
+ float cel = smoothstep(0.30, 0.60, halfL);
+ float sss = exp(-pow((halfL - 0.45) * 4.5, 2.0)) * (gCamPos.w > 0.5 ? 0.05 : 0.11);
+ float3 shadeColor = albedo * float3(0.74, 0.56, 0.52) + float3(sss * 0.34, sss * 0.12, sss * 0.09);
+ float3 litColor = albedo * float3(1.06, 1.01, 0.96);
  float hemi = saturate(N.y * 0.5 + 0.5);
- float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.030 * hemi);
+ float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.06 * hemi);
 
- // Subtle Fresnel rim + delicate glossy anime thigh/torso sheen matching Perlica1.1
+ // Subtle Fresnel rim + delicate glossy anime thigh/torso sheen matching Perlica1.1 & Endfield HDR characters
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 3.2) * (gSkinTint.w * 0.30);
- color += albedo * float3(1.00, 0.94, 0.92) * rim;
+ float rim = pow(saturate(1.0 - NdotV), 2.8) * (gSkinTint.w * 0.45);
+ color += albedo * float3(1.05, 0.94, 0.90) * rim;
 
- float spec = pow(saturate(dot(N, H)), 36.0) * (gCamPos.w > 0.5 ? 0.015 : 0.055);
- color += float3(spec, spec * 0.96, spec * 0.93);
+ float spec = pow(saturate(dot(N, H)), 30.0) * (gCamPos.w > 0.5 ? 0.025 : 0.095);
+ color += float3(spec, spec * 0.94, spec * 0.88);
 
  return float4(color * gLightDir.w, 1.0);
 }
@@ -716,7 +718,9 @@ void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
      const auto gpuVp = BuildGpuViewProj(cam.view, cam.proj, reverseZ, flipY);
      std::memcpy(cb->viewProj, gpuVp.m, sizeof(gpuVp.m));
      cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = frame.underwearMask;
-     cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.0f : 0.72f;
+     // In Endfield's linear HDR Forward RT (ACES Filmic Tonemap!), boost albedo into real sunlit skin range (~1.72x)
+     // so the body matches Ryu & Endfield's native faces instead of crushing to dull gray-beige!
+     cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.72f : 0.88f;
      cb->skinTint[0] = frame.skinTint[0]; cb->skinTint[1] = frame.skinTint[1]; cb->skinTint[2] = frame.skinTint[2]; cb->skinTint[3] = frame.rimStrength;
      cb->skinBase[0] = frame.skinBase[0]; cb->skinBase[1] = frame.skinBase[1]; cb->skinBase[2] = frame.skinBase[2]; cb->skinBase[3] = frame.bodyMode;
      std::memcpy(cb->bones, frame.skinMatrices.data(), sizeof(cb->bones));

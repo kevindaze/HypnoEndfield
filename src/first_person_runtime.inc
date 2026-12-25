@@ -670,8 +670,12 @@ void PumpFirstPersonCamera(float dt) {
  }
  firstPerson.prevF6 = f6;
 
+ const bool inHSceneNow = (pose.pins && pose.mode == Mode::Custom) || hypnoNpcHActiveFlag;
+ FreeCameraInput::hSceneActive = inHSceneNow;
+ FreeCameraInput::phoneModeActive = InteractionPanel::Editing() && InteractionPanel::IsHypnoGameUi() && !inHSceneNow;
+
  // Auto-manage HypnoWorker-style third-person orbit camera during active H-scenes (both operator AND NPC!).
- const bool wantOrbit = firstPerson.orbitAutoEnable && ((pose.pins && pose.mode == Mode::Custom) || hypnoNpcHActiveFlag) &&
+ const bool wantOrbit = firstPerson.orbitAutoEnable && inHSceneNow &&
                         !firstPerson.enabled && !freeCamera.enabled && !vrState.active;
  if (wantOrbit) EnsureOrbitCamera();
  else StopOrbitCamera();

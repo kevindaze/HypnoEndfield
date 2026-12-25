@@ -86,12 +86,12 @@ inline std::string NpcSkinPresetLabel() {
 
 inline void ResolveNpcSkinLinearRgb(float outRgb[3]) {
  static const float kPresets[6][3]{
-  {0.7379f, 0.5647f, 0.4564f}, // 0 fallback: Perlica natural
-  {0.8350f, 0.7150f, 0.6400f}, // 1 白皙 (Porcelain ivory-pink)
-  {0.7379f, 0.5647f, 0.4564f}, // 2 自然 (Perlica1.1 native)
-  {0.7700f, 0.7100f, 0.6800f}, // 3 冷白 (Cool pale)
-  {0.5800f, 0.4100f, 0.3100f}, // 4 暖麥 (Healthy wheat tan)
-  {0.3600f, 0.2300f, 0.1600f}, // 5 深褐 (Deep warm brown)
+  {0.8150f, 0.6550f, 0.5650f}, // 0 fallback: bright Endfield ivory-peach matching NPC faces under HDR ACES!
+  {0.8650f, 0.7350f, 0.6650f}, // 1 白皙 (Porcelain ivory-pink)
+  {0.7800f, 0.6100f, 0.5150f}, // 2 自然 (Perlica1.1 sunlit natural)
+  {0.8000f, 0.7350f, 0.7050f}, // 3 冷白 (Cool pale)
+  {0.6100f, 0.4350f, 0.3300f}, // 4 暖麥 (Healthy wheat tan)
+  {0.3800f, 0.2450f, 0.1700f}, // 5 深褐 (Deep warm brown)
  };
  if (npcBody.skinPreset == 0 && npcBody.autoSkinValid) {
   outRgb[0] = npcBody.autoSkinLin[0];
@@ -1215,8 +1215,8 @@ void EvaluateNpcFkProcedural(float dt, float scale,
       " follow=" + std::to_string(followSpd).substr(0, 5) +
       " root=" + std::to_string(npcBody.measuredSpeed).substr(0, 5));
  }
- const float amp = walking ? std::clamp(effSpeed / 1.9f, 0.25f, 1.25f) : 0.f;
- if (walking) npcBody.fkWalkPhase += dt * (7.2f + 2.6f * amp);
+ const float amp = walking ? std::clamp(effSpeed / 0.55f, 0.72f, 1.15f) : 0.f;
+ if (walking) npcBody.fkWalkPhase += dt * (7.8f + 2.2f * amp);
 
  const float sw = std::sin(npcBody.fkWalkPhase);
  const float breath = std::sin(npcBody.fkIdlePhase);
