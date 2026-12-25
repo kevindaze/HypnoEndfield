@@ -200,13 +200,27 @@ struct VSOut {
 
 float4 PSMain(VSOut i) : SV_TARGET {
  float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
- // Preserve rich rose/pink pigment on intimate details (nipples, areola, vulva)
- float roseMask = saturate((raw.r - max(raw.g, raw.b)) * 4.5 - 0.14);
- // Shift neutral skin tone toward Endfield's fair porcelain anime NPR skin palette
- float lum = dot(raw, float3(0.299, 0.587, 0.114));
- float3 efTarget = float3(lum * 1.08 + 0.060, lum * 1.02 + 0.052, lum * 1.04 + 0.062);
- float3 efSkin = lerp(raw, efTarget, 0.78);
- float3 albedo = lerp(efSkin, raw * float3(1.08, 0.86, 0.92), roseMask);
+ // Measured on hw_body_female.hwb (Pub_Kikyo_Body linear space):
+ //   Normal skin (belly/neck/thigh): g/r = 0.43..0.56  -> linRGB ~(0.77, 0.40, 0.28) DEEP ORANGE!
+ //   Nipples/areola:                 g/r = 0.36
+ //   Vulva:                          g/r = 0.29
+ // Previous (r - max(g,b)) mask fired 1.0 on 100% of normal skin and amplified orange!
+ float gr = raw.g / max(raw.r, 0.001);
+ float roseMask = smoothstep(0.405, 0.300, gr);
+ // Lift painted chin-shadow on the neck so head/neck seam blends seamlessly
+ float neckFix = 1.0 + 0.14 * saturate((i.localPos.y - 1.03) / 0.10);
+ // Multiplicative color-transfer from Kikyo linear (0.77, 0.40, 0.28) -> Endfield porcelain (0.79, 0.63, 0.58)
+ float3 matched = float3(
+  raw.r * (0.79 / 0.77) * (0.94 + 0.06 * neckFix),
+  raw.g * (0.63 / 0.40) * neckFix,
+  raw.b * (0.58 / 0.28) * neckFix
+ );
+ // Soft highlight shoulder so thighs/breasts never blow out white under Endfield HDR
+ matched = matched / (1.0 + 0.18 * matched);
+ float lum = dot(matched, float3(0.299, 0.587, 0.114));
+ float3 efSkin = lerp(matched, float3(lum * 1.05 + 0.015, lum * 0.99 + 0.010, lum * 0.96 + 0.010), 0.28);
+ // Keep intimate rose pigment softly pink ONLY on nipples/areola/vulva
+ float3 albedo = lerp(efSkin, float3(0.80, 0.38, 0.42), roseMask * 0.85);
 
  // Stage 1 piece-by-piece stripping: fitted Endfield off-white sports bra & panties in rest-pose space
  // (moves cleanly with every bone animation so outer-cloth strip NEVER leaves an invisible torso!)
@@ -236,20 +250,20 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- // Soft Endfield-style 2-band NPR skin ramp + subtle warm subsurface scatter
+ // Soft matte Endfield-style 2-band NPR skin ramp
  float cel = smoothstep(0.26, 0.62, halfL);
- float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * (gCamPos.w > 0.5 ? 0.05 : 0.10);
- float3 shadeColor = albedo * float3(0.88, 0.80, 0.83) + float3(sss * 0.35, sss * 0.14, sss * 0.13);
- float3 litColor = albedo * float3(1.03, 1.01, 1.00);
+ float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * (gCamPos.w > 0.5 ? 0.04 : 0.07);
+ float3 shadeColor = albedo * float3(0.90, 0.83, 0.86) + float3(sss * 0.30, sss * 0.12, sss * 0.12);
+ float3 litColor = albedo * float3(1.02, 1.00, 0.99);
  float hemi = saturate(N.y * 0.5 + 0.5);
- float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.045 * hemi);
+ float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.035 * hemi);
 
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 3.6) * (gSkinTint.w * 0.35);
- color += albedo * float3(0.96, 0.92, 0.96) * rim;
+ float rim = pow(saturate(1.0 - NdotV), 3.8) * (gSkinTint.w * 0.28);
+ color += albedo * float3(0.96, 0.93, 0.96) * rim;
 
- float spec = pow(saturate(dot(N, H)), 24.0) * 0.025;
- color += float3(spec, spec * 0.96, spec * 0.94);
+ float spec = pow(saturate(dot(N, H)), 28.0) * 0.014;
+ color += float3(spec, spec * 0.97, spec * 0.95);
 
  return float4(color * gLightDir.w, 1.0);
 }

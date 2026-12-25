@@ -48,6 +48,16 @@ struct NpcBodyState {
  PoseMath::Vector3 headBaseLocalPos{};
  PoseMath::Quaternion headBaseLocalRot{};
  bool headBaseSaved = false;
+ struct DetachedHeadPart {
+  void* tr = nullptr;
+  std::string name;
+  PoseMath::Vector3 baseLocalPos{};
+  PoseMath::Quaternion baseLocalRot{};
+  PoseMath::Vector3 relPosFromHead{};
+  PoseMath::Quaternion relRotFromHead{};
+ };
+ std::vector<DetachedHeadPart> headParts;
+ std::string autoAlignLogSig;
  std::string status = "尚未鎖定路人 NPC";
  bool castPending = false;
  int castWeakPoint = 0;
@@ -243,6 +253,13 @@ void ClearNpcBodyBinding(bool keepEnabled = true) {
   WriteValue(SetLocalPosition, npcBody.headTrackTr, npcBody.headBaseLocalPos);
   WriteRotation(npcBody.headTrackTr, npcBody.headBaseLocalRot);
  }
+ for (const auto& hp : npcBody.headParts) {
+  if (hp.tr && Living(hp.tr)) {
+   WriteValue(SetLocalPosition, hp.tr, hp.baseLocalPos);
+   WriteRotation(hp.tr, hp.baseLocalRot);
+  }
+ }
+ npcBody.headParts.clear();
  npcBody.headTrackTr = nullptr;
  npcBody.headBaseSaved = false;
  RestoreNpcBodyRenderers();
@@ -395,25 +412,69 @@ bool BindNpcBodyGo(void* go) {
    npcBody.headTrackTr = headTr;
    npcBody.headBaseSaved = Value(LocalPosition, headTr, npcBody.headBaseLocalPos) &&
                            Rotation(headTr, npcBody.headBaseLocalRot);
+   // Collect detached head/hair/headset SMR Transforms that are NOT already parented under headTr!
+   PoseMath::Vector3 baseHeadWPos{};
+   PoseMath::Quaternion baseHeadWRot{};
+   const bool haveHeadW = Value(Position, headTr, baseHeadWPos) &&
+                          Value(WorldRotation, headTr, baseHeadWRot) &&
+                          PoseMath::Normalize(baseHeadWRot);
+   if (haveHeadW) {
+    const auto invHeadW = PoseMath::Inverse(baseHeadWRot);
+    for (void* smr : headKeep) {
+     if (!Living(smr)) continue;
+     void* smrTr = Call(ComponentTransform, smr);
+     if (!Living(smrTr) || smrTr == pRoot || smrTr == headTr) continue;
+     // Skip if already a descendant of headTr (it automatically follows headTr!)
+     bool underHead = false;
+     for (void* cur = Call(Parent, smrTr); cur && cur != pRoot; cur = Call(Parent, cur)) {
+      if (cur == headTr) { underHead = true; break; }
+     }
+     if (underHead) continue;
+     void* pSmrTr = pins->Keep(smrTr);
+     bool dup = false;
+     for (const auto& ex : npcBody.headParts) if (ex.tr == pSmrTr) { dup = true; break; }
+     if (dup) continue;
+     NpcBodyState::DetachedHeadPart hp{};
+     hp.tr = pSmrTr;
+     hp.name = ObjectName(smr);
+     PoseMath::Vector3 pw{};
+     PoseMath::Quaternion rw{};
+     if (!Value(LocalPosition, pSmrTr, hp.baseLocalPos) || !Rotation(pSmrTr, hp.baseLocalRot) ||
+         !Value(Position, pSmrTr, pw) || !Value(WorldRotation, pSmrTr, rw) || !PoseMath::Normalize(rw)) continue;
+     hp.relPosFromHead = PoseMath::Rotate(invHeadW, {pw.x - baseHeadWPos.x, pw.y - baseHeadWPos.y, pw.z - baseHeadWPos.z});
+     hp.relRotFromHead = PoseMath::Multiply(invHeadW, rw);
+     PoseMath::Normalize(hp.relRotFromHead);
+     Log("[NpcBody] Attached detached headPart='" + hp.name + "' parent='" +
+         (Living(Call(Parent, pSmrTr)) ? ObjectName(Call(Parent, pSmrTr)) : std::string("?")) +
+         "' rel=(" + std::to_string(hp.relPosFromHead.x).substr(0, 6) + "," +
+         std::to_string(hp.relPosFromHead.y).substr(0, 6) + "," +
+         std::to_string(hp.relPosFromHead.z).substr(0, 6) + ")");
+     npcBody.headParts.push_back(std::move(hp));
+    }
+   }
   }
   npcBody.bodyScale = rootScale;
   npcBody.useFk = true;
   npcBody.fkPrevValid = false;
   mappedCount = int(npcBody.asset.bones.size());
   Log("[NpcBody] 21-bone FK enabled for CPU-animated NPC '" + npcBody.npcName +
-      "' scale=" + std::to_string(rootScale) + " headTrack=" + std::to_string(int(npcBody.headBaseSaved)));
+      "' scale=" + std::to_string(rootScale) + " headTrack=" + std::to_string(int(npcBody.headBaseSaved)) +
+      " detachedHeadParts=" + std::to_string(npcBody.headParts.size()));
  }
 
  // Compute automatic uniform body scale from NPC neck-to-foot height vs HW neckY
- float scale = 1.32f;
- if (hasBind[3] && (hasBind[15] || hasBind[19])) {
-  const float footY = (hasBind[15] && hasBind[19]) ? (0.5f * (npcRestPos[15].y + npcRestPos[19].y) - 0.06f) : (hasBind[15] ? npcRestPos[15].y - 0.06f : npcRestPos[19].y - 0.06f);
-  const float npcNeckToFoot = npcRestPos[3].y - footY;
-  if (npcNeckToFoot > 0.7f && npcBody.asset.header.neckY > 0.5f) {
-   scale = std::clamp(npcNeckToFoot / npcBody.asset.header.neckY, 0.70f, 1.35f);
+ // (NEVER overwrite rootScale computed for CPU-animated FK NPCs!)
+ float scale = npcBody.useFk ? npcBody.bodyScale : 1.32f;
+ if (!npcBody.useFk) {
+  if (hasBind[3] && (hasBind[15] || hasBind[19])) {
+   const float footY = (hasBind[15] && hasBind[19]) ? (0.5f * (npcRestPos[15].y + npcRestPos[19].y) - 0.06f) : (hasBind[15] ? npcRestPos[15].y - 0.06f : npcRestPos[19].y - 0.06f);
+   const float npcNeckToFoot = npcRestPos[3].y - footY;
+   if (npcNeckToFoot > 0.7f && npcBody.asset.header.neckY > 0.5f) {
+    scale = std::clamp(npcNeckToFoot / npcBody.asset.header.neckY, 0.70f, 1.35f);
+   }
   }
+  npcBody.bodyScale = scale;
  }
- npcBody.bodyScale = scale;
 
  // Build exact per-bone rest alignment matrix: alignToHw[b] = npcBindPose[b] * T(npcRest[b]) * R_arm * S(scale) * T(-hwRest[b])
  const std::pair<int, int> armPairs[]{ {6, 7}, {7, 8}, {10, 11}, {11, 12} };
@@ -919,7 +980,10 @@ bool EvaluateNpcFkFromClip(const ImportedAnimation::Clip& clip, float timeSec, f
    if (bit->second->keys.front().position) bipPos = bit->second->SamplePosition(timeSec);
   }
   const auto rotated = PoseMath::Rotate(bipRot, pLocal);
-  const float clipScale = (bs.legHeight > 0.3f) ? std::clamp(scale * npcBody.asset.header.hipY / bs.legHeight, 0.7f, 1.35f) : 1.f;
+  // During synced H-scenes with Ryu, keep pelvis translation in exact clip-space (scale=1.0)
+  // while bone lengths scale to npcBody.bodyScale so both actors share the exact ground/pelvis plane!
+  const float clipScale = npcBody.hSceneActive ? 1.0f :
+   ((bs.legHeight > 0.3f) ? std::clamp(scale * npcBody.asset.header.hipY / bs.legHeight, 0.7f, 1.35f) : 1.f);
   pelvPos = {(bipPos.x + rotated.x) * clipScale, std::max(0.02f, (bipPos.y + rotated.y) * clipScale), (bipPos.z + rotated.z) * clipScale};
  }
 
@@ -1260,7 +1324,10 @@ bool StartOrSwapNpcMaleH(const std::string& posKey, const std::string& phase) {
  return true;
 }
 
-void UpdateNpcMaleH(float dt, float syncTime) {
+void UpdateNpcMaleH(float dt, float syncTime,
+                    const std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones>& npcTargetPos,
+                    const std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones>& npcTargetRot,
+                    const ReferenceMatrix& npcRootWorld) {
  if (!npcMaleH.active || !npcMaleH.clip) return;
  if (!Living(npcMaleH.mainRoot) || !Living(npcBody.npcRoot) || !leases || !leases->owns(npcMaleH.mainRoot, id, npcMaleH.lease)) {
   StopNpcMaleH();
@@ -1273,11 +1340,82 @@ void UpdateNpcMaleH(float dt, float syncTime) {
                          PoseMath::Normalize(npcMaleH.anchorNpcRot);
  }
  if (npcMaleH.anchorValid) {
+  // Automatic body-proportion contact solver (works for ANY NPC height & ALL 21 H positions!):
+  //   1. Classify active orifice bone & exact measured HWB1 vertex-centroid offset from that bone.
+  //   2. Compare the LIVE scaled NPC orifice world position against the reference female (scale=1.0)
+  //      bone/orifice position inside anchorNpcPos/anchorNpcRot at the exact same syncTime.
+  //   3. Shift maleRoot by (liveNpcOrifice - refNpcOrifice) so penis meets vulva/chest/mouth automatically!
+  int orificeBone = 0; // Bip001_Pelvis (vaginal / anal / sumata)
+  PoseMath::Vector3 orificeLocal{0.f, -0.1366f, -0.0104f}; // exact measured HWB1 vulva centroid delta from Pelvis
+  const char* orificeMode = "vulva";
+  if (hypnoPendingNpcPosKey == "fella" || hypnoPendingNpcPosKey == "irruma") {
+   orificeBone = 4; // Bip001_Head (oral)
+   orificeLocal = {0.f, 0.0475f, 0.0877f};
+   orificeMode = "mouth";
+  } else if (hypnoPendingNpcPosKey == "paizuri") {
+   orificeBone = 2; // Bip001_Spine2 (cleavage)
+   orificeLocal = {0.f, 0.0286f, 0.0716f};
+   orificeMode = "cleavage";
+  }
+
+  // Live scaled NPC orifice world position on hw_body_female.hwb
+  const PoseMath::Vector3 scaledLocal{
+   orificeLocal.x * npcBody.bodyScale,
+   orificeLocal.y * npcBody.bodyScale,
+   orificeLocal.z * npcBody.bodyScale
+  };
+  const auto oRot = PoseMath::Rotate(npcTargetRot[orificeBone], scaledLocal);
+  const PoseMath::Vector3 liveNpcLocal{
+   npcTargetPos[orificeBone].x + oRot.x,
+   npcTargetPos[orificeBone].y + oRot.y,
+   npcTargetPos[orificeBone].z + oRot.z
+  };
+  const float* m = npcRootWorld.m;
+  const PoseMath::Vector3 liveOrificeW{
+   m[0] * liveNpcLocal.x + m[4] * liveNpcLocal.y + m[8] * liveNpcLocal.z + m[12],
+   m[1] * liveNpcLocal.x + m[5] * liveNpcLocal.y + m[9] * liveNpcLocal.z + m[13],
+   m[2] * liveNpcLocal.x + m[6] * liveNpcLocal.y + m[10] * liveNpcLocal.z + m[14]
+  };
+
+  // Reference female orifice world position (scale=1.0 operator baseline that pairs.json 1|@root was calibrated for)
+  PoseMath::Vector3 autoDelta{};
+  if (npcBody.hPartnerClip && npcBody.hPartnerClip->bindSnapshot && npcBody.hPartnerClip->bindSnapshot->Valid()) {
+   std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones> refPos{};
+   std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> refRot{};
+   if (EvaluateNpcFkFromClip(*npcBody.hPartnerClip, syncTime, 1.0f, refPos, refRot)) {
+    const auto rOff = PoseMath::Rotate(refRot[orificeBone], orificeLocal);
+    const PoseMath::Vector3 refLocal{
+     refPos[orificeBone].x + rOff.x,
+     refPos[orificeBone].y + rOff.y,
+     refPos[orificeBone].z + rOff.z
+    };
+    const PoseMath::Vector3 refOrificeW{
+     m[0] * refLocal.x + m[4] * refLocal.y + m[8] * refLocal.z + m[12],
+     m[1] * refLocal.x + m[5] * refLocal.y + m[9] * refLocal.z + m[13],
+     m[2] * refLocal.x + m[6] * refLocal.y + m[10] * refLocal.z + m[14]
+    };
+    autoDelta = {
+     std::clamp(liveOrificeW.x - refOrificeW.x, -0.80f, 0.80f),
+     std::clamp(liveOrificeW.y - refOrificeW.y, -0.80f, 0.80f),
+     std::clamp(liveOrificeW.z - refOrificeW.z, -0.80f, 0.80f)
+    };
+    const std::string sig = hypnoPendingNpcPosKey + "|" + npcBody.npcName + "|" + std::to_string(int(npcBody.bodyScale * 100.f));
+    if (sig != npcBody.autoAlignLogSig) {
+     npcBody.autoAlignLogSig = sig;
+     Log("[NpcAutoAlign] pos=" + hypnoPendingNpcPosKey + " mode=" + orificeMode +
+         " scale=" + std::to_string(npcBody.bodyScale) +
+         " live=(" + std::to_string(liveOrificeW.x) + "," + std::to_string(liveOrificeW.y) + "," + std::to_string(liveOrificeW.z) + ")" +
+         " ref=(" + std::to_string(refOrificeW.x) + "," + std::to_string(refOrificeW.y) + "," + std::to_string(refOrificeW.z) + ")" +
+         " autoDelta=(" + std::to_string(autoDelta.x) + "," + std::to_string(autoDelta.y) + "," + std::to_string(autoDelta.z) + ")");
+    }
+   }
+  }
+
   const auto worldOff = PoseMath::Rotate(npcMaleH.anchorNpcRot, npcMaleH.rootOffsetLocal);
   const PoseMath::Vector3 malePos{
-   npcMaleH.anchorNpcPos.x - worldOff.x,
-   npcMaleH.anchorNpcPos.y - worldOff.y,
-   npcMaleH.anchorNpcPos.z - worldOff.z
+   npcMaleH.anchorNpcPos.x - worldOff.x + autoDelta.x,
+   npcMaleH.anchorNpcPos.y - worldOff.y + autoDelta.y,
+   npcMaleH.anchorNpcPos.z - worldOff.z + autoDelta.z
   };
   WriteValue(SetPosition, npcBody.npcRoot, npcMaleH.anchorNpcPos);
   WriteValue(SetWorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot);
@@ -1421,7 +1559,7 @@ void PumpNpcBody(float dt) {
    npcBody.hTime += safeDt * animationSpeed;
    npcBody.hTime = std::fmod(npcBody.hTime, npcBody.hPartnerClip->duration);
    evaluatedClip = EvaluateNpcFkFromClip(*npcBody.hPartnerClip, npcBody.hTime, npcBody.bodyScale, targetPos, targetRot);
-   UpdateNpcMaleH(safeDt, npcBody.hTime);
+   UpdateNpcMaleH(safeDt, npcBody.hTime, targetPos, targetRot, rootWorld);
   }
   if (!evaluatedClip) {
    EvaluateNpcFkProcedural(safeDt, npcBody.bodyScale, targetPos, targetRot);
@@ -1446,8 +1584,10 @@ void PumpNpcBody(float dt) {
                           npcBody.bodyScale, npcBody.asset.bones[i].restPos, &frame.skinMatrices[i * 16]);
   }
 
-  // Sync NPC's original head/face/hair anchor Transform (POSITION + ROTATION!) to follow the FK Head!
-  if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr) && npcBody.hSceneActive) {
+  // Sync NPC's original head/face/hair/headset anchor Transform(s) flush onto the FK Head
+  // in ALL body-replaced states (Stage 1 underwear, Stage 2 nude, AND H-scene)!
+  if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr) &&
+      (npcBody.stripStage >= 1 || npcBody.hSceneActive)) {
    const float* m = rootWorld.m;
    const auto& hp = npcBody.fkCurPos[4];
    const PoseMath::Vector3 worldHead{
@@ -1457,10 +1597,26 @@ void PumpNpcBody(float dt) {
    };
    WriteValue(SetPosition, npcBody.headTrackTr, worldHead);
    PoseMath::Quaternion rootWorldQ{};
+   PoseMath::Quaternion worldHeadQ{};
+   bool haveHeadQ = false;
    if (Value(WorldRotation, npcBody.npcRoot, rootWorldQ) && PoseMath::Normalize(rootWorldQ)) {
     constexpr PoseMath::Quaternion kCamToHead{0.5f, -0.5f, -0.5f, 0.5f};
-    auto worldHeadQ = PoseMath::Multiply(PoseMath::Multiply(rootWorldQ, npcBody.fkCurRot[4]), kCamToHead);
-    if (PoseMath::Normalize(worldHeadQ)) WriteValue(SetWorldRotation, npcBody.headTrackTr, worldHeadQ);
+    worldHeadQ = PoseMath::Multiply(PoseMath::Multiply(rootWorldQ, npcBody.fkCurRot[4]), kCamToHead);
+    haveHeadQ = PoseMath::Normalize(worldHeadQ);
+    if (haveHeadQ) WriteValue(SetWorldRotation, npcBody.headTrackTr, worldHeadQ);
+   }
+   // Also move any detached head/hair/headset SMRs (CPU-animated siblings not parented under Bip001_Head!)
+   if (haveHeadQ) {
+    for (const auto& part : npcBody.headParts) {
+     if (!part.tr || !Living(part.tr)) continue;
+     const auto rOff = PoseMath::Rotate(worldHeadQ, part.relPosFromHead);
+     const PoseMath::Vector3 partPos{worldHead.x + rOff.x, worldHead.y + rOff.y, worldHead.z + rOff.z};
+     auto partRot = PoseMath::Multiply(worldHeadQ, part.relRotFromHead);
+     if (PoseMath::Normalize(partRot)) {
+      WriteValue(SetPosition, part.tr, partPos);
+      WriteValue(SetWorldRotation, part.tr, partRot);
+     }
+    }
    }
   }
  } else {
