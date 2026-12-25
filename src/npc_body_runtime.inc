@@ -422,6 +422,9 @@ bool BindNpcBodyGo(void* go) {
     const auto invHeadW = PoseMath::Inverse(baseHeadWRot);
     for (void* smr : headKeep) {
      if (!Living(smr)) continue;
+     const std::string smrLower = NpcMat::Lower(ObjectName(smr));
+     // Keep tails/wings visible (never stripped), but DO NOT glue them onto the head!
+     if (smrLower.find("tail") != std::string::npos || smrLower.find("wing") != std::string::npos) continue;
      void* smrTr = Call(ComponentTransform, smr);
      if (!Living(smrTr) || smrTr == pRoot || smrTr == headTr) continue;
      // Skip if already a descendant of headTr (it automatically follows headTr!)
@@ -1177,12 +1180,15 @@ bool StartOrSwapNpcMaleH(const std::string& posKey, const std::string& phase) {
  const auto mClip = it->second;
 
  // Resolve calibrated 1|@root offset from pairs.json (in meters, partner relative to male).
- PoseMath::Vector3 r1Offset{0.f, 0.f, -0.35f};
+ // CRITICAL: pairs.json 1|@root is added ON TOP OF clip->distance (+0.40m along male +Z)!
+ // Verified against live host.log Root applied for seijoui: 0.40 + (-0.269) = +0.131m EXACT!
+ const float pairDist = (mClip->distance > 0.f && mClip->distance < 2.0f) ? mClip->distance : 0.40f;
+ PoseMath::Vector3 r1Offset{0.f, 0.f, pairDist};
  const std::string pairId = FindHypnoPairId(posKey, phase);
  if (!pairId.empty()) {
   if (const auto* pair = pairedAnimations.Find(pairId)) {
    const auto rv = pair->base.bones.Get("1|@root");
-   r1Offset = {rv[0] * 0.01f, rv[1] * 0.01f, rv[2] * 0.01f};
+   r1Offset = {rv[0] * 0.01f, rv[1] * 0.01f, pairDist + rv[2] * 0.01f};
   }
  }
 

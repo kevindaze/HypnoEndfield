@@ -200,27 +200,26 @@ struct VSOut {
 
 float4 PSMain(VSOut i) : SV_TARGET {
  float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
- // Measured on hw_body_female.hwb (Pub_Kikyo_Body linear space):
- //   Normal skin (belly/neck/thigh): g/r = 0.43..0.56  -> linRGB ~(0.77, 0.40, 0.28) DEEP ORANGE!
- //   Nipples/areola:                 g/r = 0.36
- //   Vulva:                          g/r = 0.29
- // Previous (r - max(g,b)) mask fired 1.0 on 100% of normal skin and amplified orange!
+ // Palette calibrated directly against MODS/Perlica1.1/preview.jpg in Valley IV lighting:
+ //   Perlica CHEST_LIT: sRGB(227,212,199) -> lin(0.774,0.666,0.580)  g/r=0.860 b/r=0.749
+ //   Perlica BELLY_LIT: sRGB(215,197,183) -> lin(0.687,0.567,0.482)  g/r=0.825 b/r=0.702
+ //   Perlica FACE_LIT:  sRGB(226,203,195) -> lin(0.767,0.605,0.554)  g/r=0.790 b/r=0.723
+ // Measured Kikyo raw linear: normal skin g/r=0.43..0.56, nipple=0.36, vulva=0.29
  float gr = raw.g / max(raw.r, 0.001);
  float roseMask = smoothstep(0.405, 0.300, gr);
- // Lift painted chin-shadow on the neck so head/neck seam blends seamlessly
- float neckFix = 1.0 + 0.14 * saturate((i.localPos.y - 1.03) / 0.10);
- // Multiplicative color-transfer from Kikyo linear (0.77, 0.40, 0.28) -> Endfield porcelain (0.79, 0.63, 0.58)
+ float neckFix = 1.0 + 0.12 * saturate((i.localPos.y - 1.03) / 0.10);
+ // Multiplicative transfer from Kikyo (0.77, 0.40, 0.28) -> Perlica1.1 creamy-ivory (0.77, 0.65, 0.57)
  float3 matched = float3(
-  raw.r * (0.79 / 0.77) * (0.94 + 0.06 * neckFix),
-  raw.g * (0.63 / 0.40) * neckFix,
-  raw.b * (0.58 / 0.28) * neckFix
+  raw.r * (0.94 + 0.06 * neckFix),
+  raw.g * (0.65 / 0.40) * neckFix,
+  raw.b * (0.57 / 0.28) * neckFix
  );
- // Soft highlight shoulder so thighs/breasts never blow out white under Endfield HDR
- matched = matched / (1.0 + 0.18 * matched);
+ // Soft highlight shoulder prevents blowing out white under bright Endfield sunlight
+ matched = matched / (1.0 + 0.14 * matched);
  float lum = dot(matched, float3(0.299, 0.587, 0.114));
- float3 efSkin = lerp(matched, float3(lum * 1.05 + 0.015, lum * 0.99 + 0.010, lum * 0.96 + 0.010), 0.28);
- // Keep intimate rose pigment softly pink ONLY on nipples/areola/vulva
- float3 albedo = lerp(efSkin, float3(0.80, 0.38, 0.42), roseMask * 0.85);
+ float3 efSkin = lerp(matched, float3(lum * 1.05 + 0.015, lum * 0.99 + 0.012, lum * 0.93 + 0.010), 0.35);
+ // Soft Perlica1.1 dusty-rose nipples & vulva (natural, NOT neon orange or magenta!)
+ float3 albedo = lerp(efSkin, float3(0.66, 0.34, 0.32), roseMask * 0.72);
 
  // Stage 1 piece-by-piece stripping: fitted Endfield off-white sports bra & panties in rest-pose space
  // (moves cleanly with every bone animation so outer-cloth strip NEVER leaves an invisible torso!)
@@ -250,20 +249,21 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- // Soft matte Endfield-style 2-band NPR skin ramp
- float cel = smoothstep(0.26, 0.62, halfL);
- float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * (gCamPos.w > 0.5 ? 0.04 : 0.07);
- float3 shadeColor = albedo * float3(0.90, 0.83, 0.86) + float3(sss * 0.30, sss * 0.12, sss * 0.12);
- float3 litColor = albedo * float3(1.02, 1.00, 0.99);
+ // Perlica1.1 soft NPR ramp + warm peach-taupe terminator scatter for living 3D depth
+ float cel = smoothstep(0.25, 0.65, halfL);
+ float sss = exp(-pow((halfL - 0.44) * 4.6, 2.0)) * (gCamPos.w > 0.5 ? 0.04 : 0.08);
+ float3 shadeColor = albedo * float3(0.82, 0.70, 0.65) + float3(sss * 0.28, sss * 0.10, sss * 0.08);
+ float3 litColor = albedo * float3(1.03, 1.00, 0.98);
  float hemi = saturate(N.y * 0.5 + 0.5);
- float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.035 * hemi);
+ float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.030 * hemi);
 
+ // Subtle Fresnel rim + delicate glossy anime thigh/torso sheen matching Perlica1.1
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 3.8) * (gSkinTint.w * 0.28);
- color += albedo * float3(0.96, 0.93, 0.96) * rim;
+ float rim = pow(saturate(1.0 - NdotV), 3.2) * (gSkinTint.w * 0.30);
+ color += albedo * float3(1.00, 0.94, 0.92) * rim;
 
- float spec = pow(saturate(dot(N, H)), 28.0) * 0.014;
- color += float3(spec, spec * 0.97, spec * 0.95);
+ float spec = pow(saturate(dot(N, H)), 36.0) * (gCamPos.w > 0.5 ? 0.015 : 0.055);
+ color += float3(spec, spec * 0.96, spec * 0.93);
 
  return float4(color * gLightDir.w, 1.0);
 }
