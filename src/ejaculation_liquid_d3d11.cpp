@@ -158,6 +158,7 @@ struct VSOut {
  float3 worldPos : TEXCOORD0;
  float3 worldNrm : TEXCOORD1;
  float2 uv       : TEXCOORD2;
+ float3 localPos : TEXCOORD3;
 };
 
 VSOut VSMain(VSIn i) {
@@ -173,6 +174,7 @@ VSOut VSMain(VSIn i) {
  o.worldPos = wp.xyz;
  o.worldNrm = wn;
  o.uv = i.uv;
+ o.localPos = i.pos;
  return o;
 }
 )";
@@ -180,7 +182,7 @@ VSOut VSMain(VSIn i) {
 constexpr const char* kNpcBodyPsHlsl = R"(
 cbuffer NpcBodyCB : register(b0) {
  column_major float4x4 gViewProj;
- float4 gCamPos;
+ float4 gCamPos; // w = underwearMask (1.0 = Stage 1 bra+panties, 0.0 = Stage 2 nude)
  float4 gLightDir;
  float4 gSkinTint;
  column_major float4x4 gBones[24];
@@ -193,15 +195,39 @@ struct VSOut {
  float3 worldPos : TEXCOORD0;
  float3 worldNrm : TEXCOORD1;
  float2 uv       : TEXCOORD2;
+ float3 localPos : TEXCOORD3;
 };
 
 float4 PSMain(VSOut i) : SV_TARGET {
  float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
  // Preserve rich rose/pink pigment on intimate details (nipples, areola, vulva)
  float roseMask = saturate((raw.r - max(raw.g, raw.b)) * 4.5 - 0.14);
- // Shift neutral skin tone closer to Endfield's cooler, softer porcelain NPR skin palette
- float3 efSkin = lerp(raw, float3(raw.r * 1.02, raw.g * 1.05, raw.b * 1.10) + float3(0.025, 0.022, 0.028), 0.55);
- float3 albedo = lerp(efSkin, raw * float3(1.06, 0.92, 0.96), roseMask);
+ // Shift neutral skin tone toward Endfield's fair porcelain anime NPR skin palette
+ float lum = dot(raw, float3(0.299, 0.587, 0.114));
+ float3 efTarget = float3(lum * 1.08 + 0.060, lum * 1.02 + 0.052, lum * 1.04 + 0.062);
+ float3 efSkin = lerp(raw, efTarget, 0.78);
+ float3 albedo = lerp(efSkin, raw * float3(1.08, 0.86, 0.92), roseMask);
+
+ // Stage 1 piece-by-piece stripping: fitted Endfield off-white sports bra & panties in rest-pose space
+ // (moves cleanly with every bone animation so outer-cloth strip NEVER leaves an invisible torso!)
+ if (gCamPos.w > 0.5) {
+  float lx = i.localPos.x;
+  float ly = i.localPos.y;
+  float lz = i.localPos.z;
+  float ax = abs(lx);
+  bool inBra = ((ly >= 0.882 && ly <= 0.960) ||
+                (lz > 0.005 && ly >= 0.882 && ly <= 1.018 && ax <= 0.125) ||
+                (ly >= 0.945 && ly <= 1.088 && ax >= 0.044 && ax <= 0.066));
+  bool braTrim = inBra && (ly <= 0.896);
+  float tHip = saturate(ax / 0.135);
+  float pBot = (lz >= 0.0) ? (0.555 + 0.115 * tHip) : (0.555 + 0.095 * tHip);
+  float pTop = 0.725 - ((lz >= 0.0) ? (0.025 * (1.0 - tHip)) : 0.0);
+  bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.19);
+  bool pantyTrim = inPanty && (ly >= pTop - 0.015);
+  if (inBra || inPanty) {
+   albedo = (braTrim || pantyTrim) ? float3(0.16, 0.16, 0.20) : float3(0.80, 0.81, 0.85);
+  }
+ }
 
  float3 N = normalize(i.worldNrm);
  float3 V = normalize(gCamPos.xyz - i.worldPos);
@@ -210,20 +236,20 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- // Soft Endfield-style 2-band NPR skin ramp + warm subsurface terminator scatter
- float cel = smoothstep(0.28, 0.62, halfL);
- float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * 0.12;
- float3 shadeColor = albedo * float3(0.86, 0.76, 0.79) + float3(sss * 0.42, sss * 0.16, sss * 0.14);
- float3 litColor = albedo * float3(1.05, 1.02, 1.00);
+ // Soft Endfield-style 2-band NPR skin ramp + subtle warm subsurface scatter
+ float cel = smoothstep(0.26, 0.62, halfL);
+ float sss = exp(-pow((halfL - 0.45) * 4.8, 2.0)) * (gCamPos.w > 0.5 ? 0.05 : 0.10);
+ float3 shadeColor = albedo * float3(0.88, 0.80, 0.83) + float3(sss * 0.35, sss * 0.14, sss * 0.13);
+ float3 litColor = albedo * float3(1.03, 1.01, 1.00);
  float hemi = saturate(N.y * 0.5 + 0.5);
  float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.045 * hemi);
 
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 3.4) * (gSkinTint.w * 0.42);
- color += albedo * float3(0.96, 0.90, 0.94) * rim;
+ float rim = pow(saturate(1.0 - NdotV), 3.6) * (gSkinTint.w * 0.35);
+ color += albedo * float3(0.96, 0.92, 0.96) * rim;
 
- float spec = pow(saturate(dot(N, H)), 22.0) * 0.032;
- color += float3(spec, spec * 0.95, spec * 0.92);
+ float spec = pow(saturate(dot(N, H)), 24.0) * 0.025;
+ color += float3(spec, spec * 0.96, spec * 0.94);
 
  return float4(color * gLightDir.w, 1.0);
 }
@@ -634,7 +660,7 @@ void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
      auto* cb = static_cast<NpcBodyCBData*>(mapped.pData);
      const auto gpuVp = BuildGpuViewProj(cam.view, cam.proj, reverseZ, flipY);
      std::memcpy(cb->viewProj, gpuVp.m, sizeof(gpuVp.m));
-     cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = 1.f;
+     cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = frame.underwearMask;
      cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.0f : 0.72f;
      cb->skinTint[0] = frame.skinTint[0]; cb->skinTint[1] = frame.skinTint[1]; cb->skinTint[2] = frame.skinTint[2]; cb->skinTint[3] = frame.rimStrength;
      std::memcpy(cb->bones, frame.skinMatrices.data(), sizeof(cb->bones));

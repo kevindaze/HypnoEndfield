@@ -681,13 +681,13 @@ void RenderLeft(int originX, int originY, int clientH) {
    if (snapshot.npcStripStage > 0) {
     const float cLeft = btnSpan * 0.62f;
     DrawButton(g, sf, 14.f, cy, cLeft, 32.f,
-               snapshot.npcStripStage == 1 ? L"脫去內搭（全裸素體）" : L"一鍵穿回全部 (2/2)",
+               snapshot.npcStripStage == 1 ? L"脫去內衣（2/2 全裸素體）" : L"一鍵穿回全部 (2/2)",
                CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
     DrawButton(g, sf, 14.f + cLeft + 6.f, cy, btnSpan - cLeft - 6.f, 32.f,
                L"穿回一件", CmdClothRestoreLast, 0, false, false, false, 11.5f);
    } else {
     DrawButton(g, sf, 14.f, cy, btnSpan, 32.f,
-               L"脫去外套（1/2 · 保留終末地原生皮膚）",
+               L"脫去外套（1/2 · 保留內衣素體）",
                CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
    }
   } else if (snapshot.clothPullStrippedCount > 0) {

@@ -121,6 +121,7 @@ struct NpcBodyFrame {
  std::array<float, kMaxBones * 16> skinMatrices{}; // column-major Unity/D3D11 4x4 matrices
  float skinTint[3]{1.0f, 0.96f, 0.94f};
  float rimStrength = 0.18f;
+ float underwearMask = 0.f; // 1.0 = Stage 1 fitted bra & panties, 0.0 = Stage 2 full nude
 };
 
 struct NpcBodyStats {

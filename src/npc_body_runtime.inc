@@ -153,7 +153,10 @@ inline std::string Lower(std::string_view sv) {
  return s;
 }
 inline bool IsHeadPartName(const std::string& lower) {
- static const char* kHeadWords[]{"head", "face", "hair", "eye", "brow", "lash", "mouth", "teeth", "tongue", "ear", "bang", "ponytail", "hat", "glass"};
+ static const char* kHeadWords[]{
+  "head", "face", "hair", "_hs_", "hs_", "tail", "wing", "horn", "halo", "acc",
+  "eye", "brow", "lash", "mouth", "teeth", "tongue", "ear", "bang", "ponytail", "hat", "glass"
+ };
  for (const char* w : kHeadWords) if (lower.find(w) != std::string::npos) return true;
  return false;
 }
@@ -208,28 +211,31 @@ void RestoreNpcBodyRenderers() {
 void ApplyNpcStripStage(int stage) {
  stage = std::clamp(stage, 0, 2);
  if (!npcBody.active) { npcBody.stripStage = 0; return; }
- if (npcBody.headMerged && stage >= 2) stage = 0;
- const bool hideCloth = (stage >= 1);
- const bool hideBody = (stage >= 2);
+ if (npcBody.headMerged && stage >= 1) stage = 0;
+ // In Endfield NPCs, S_npc_lady_cloth_* is the full torso/dress and S_npc_lady_body_* has its torso culled!
+ // Therefore BOTH Stage 1 (bra+panties) and Stage 2 (nude) hide cloth+culled body and render hw_body_female.hwb
+ // so the torso is NEVER invisible.
+ const bool showHwBody = (stage >= 1);
  for (void* smr : npcBody.clothRenderers) {
-  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !hideCloth);
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !showHwBody);
  }
  for (void* smr : npcBody.bodyRenderers) {
-  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !hideBody);
+  if (Living(smr)) WriteValue(RendererSetEnabled, smr, !showHwBody);
  }
  npcBody.stripStage = stage;
+ npcBody.drawLogged = false;
  if (stage == 0) {
   EaiLiquidD3D::ClearNpcBodyFrame();
   npcBody.status = "穿戴完整：" + npcBody.npcName;
  } else if (stage == 1) {
-  EaiLiquidD3D::ClearNpcBodyFrame();
-  npcBody.status = "已脫外套（原生皮膚）：" + npcBody.npcName;
+  npcBody.status = "內衣素體 (1/2)：" + npcBody.npcName;
  } else {
-  npcBody.status = "全裸素體：" + npcBody.npcName;
+  npcBody.status = "全裸素體 (2/2)：" + npcBody.npcName;
  }
  Log("[NpcStrip] name=" + npcBody.npcName + " stage=" + std::to_string(stage) +
      " cloth=" + std::to_string(npcBody.clothRenderers.size()) +
-     " body=" + std::to_string(npcBody.bodyRenderers.size()));
+     " body=" + std::to_string(npcBody.bodyRenderers.size()) +
+     " hwBody=" + std::to_string(int(showHwBody)));
 }
 
 void ClearNpcBodyBinding(bool keepEnabled = true) {
@@ -1022,6 +1028,263 @@ void StopNpcHSceneClip() {
  npcBody.hTime = 0.f;
 }
 
+// Synchronized male protagonist (Ryu / main actor) driver for NPC H-scenes.
+// Shares npcBody.hTime so male & female stay 100% phase-locked, aligns Ryu using the
+// calibrated 1|@root offset from pairs.json, and cleanly restores Ryu on StopH.
+struct NpcMaleBone {
+ void* bone = nullptr;
+ size_t track = 0;
+ bool hasPos = false;
+ PoseMath::Quaternion baseRot{};
+ PoseMath::Quaternion writtenRot{};
+ PoseMath::Quaternion blendFromRot{};
+ bool wroteRot = false;
+ bool blendFromRotValid = false;
+ PoseMath::Vector3 basePos{};
+ PoseMath::Vector3 writtenPos{};
+ PoseMath::Vector3 blendFromPos{};
+ bool wrotePos = false;
+ bool blendFromPosValid = false;
+ bool holdRot = false;
+ bool holdPos = false;
+ PoseMath::Vector3 heldPos{};
+};
+
+struct NpcMaleHState {
+ bool active = false;
+ std::unique_ptr<Pins> pins;
+ void* mainRoot = nullptr;
+ void* mainGo = nullptr;
+ uint64_t lease = 0;
+ bool savedPlacement = false;
+ PoseMath::Vector3 origPos{};
+ PoseMath::Quaternion origRot{};
+ PoseMath::Vector3 rootOffsetLocal{}; // 1|@root offset in meters (partner relative to male)
+ std::shared_ptr<ImportedAnimation::Clip> clip;
+ std::vector<NpcMaleBone> bones;
+ float xfT = 1.f;
+ std::string clipId;
+} npcMaleH;
+
+void StopNpcMaleH() {
+ if (!npcMaleH.active) return;
+ for (auto& b : npcMaleH.bones) {
+  if (!Living(b.bone)) continue;
+  if (b.wroteRot) WriteRotation(b.bone, b.baseRot);
+  if (b.wrotePos) WriteValue(SetLocalPosition, b.bone, b.basePos);
+ }
+ if (npcMaleH.savedPlacement && Living(npcMaleH.mainRoot)) {
+  WriteValue(SetPosition, npcMaleH.mainRoot, npcMaleH.origPos);
+  WriteValue(SetWorldRotation, npcMaleH.mainRoot, npcMaleH.origRot);
+ }
+ if (leases && npcMaleH.lease && npcMaleH.mainRoot) {
+  leases->release(npcMaleH.mainRoot, id, npcMaleH.lease);
+ }
+ Log("[HypnoNpcH] Male protagonist released & restored clip=" + npcMaleH.clipId);
+ npcMaleH.bones.clear();
+ npcMaleH.clip.reset();
+ npcMaleH.pins.reset();
+ npcMaleH.mainRoot = nullptr;
+ npcMaleH.mainGo = nullptr;
+ npcMaleH.lease = 0;
+ npcMaleH.savedPlacement = false;
+ npcMaleH.active = false;
+ npcMaleH.clipId.clear();
+}
+
+bool StartOrSwapNpcMaleH(const std::string& posKey, const std::string& phase) {
+ if (!leases || !hook) return false;
+ std::string lp = phase;
+ for (char& c : lp) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+ std::string mClipId = "hw_" + posKey + "_" + lp + "_m";
+ auto it = animationLibrary.find(mClipId);
+ if (it == animationLibrary.end()) {
+  mClipId = "hw_" + posKey + "_weak_m";
+  it = animationLibrary.find(mClipId);
+ }
+ if (it == animationLibrary.end() || !it->second) {
+  Log("[HypnoNpcH] Missing male clip: " + mClipId);
+  return false;
+ }
+ const auto mClip = it->second;
+
+ // Resolve calibrated 1|@root offset from pairs.json (in meters, partner relative to male).
+ PoseMath::Vector3 r1Offset{0.f, 0.f, -0.35f};
+ const std::string pairId = FindHypnoPairId(posKey, phase);
+ if (!pairId.empty()) {
+  if (const auto* pair = pairedAnimations.Find(pairId)) {
+   const auto rv = pair->base.bones.Get("1|@root");
+   r1Offset = {rv[0] * 0.01f, rv[1] * 0.01f, rv[2] * 0.01f};
+  }
+ }
+
+ void* mainEnt = Call(Main);
+ void* mainModel = mainEnt ? Call(Model, mainEnt) : nullptr;
+ void* mainGo = mainModel ? Call(ModelGo, mainModel) : nullptr;
+ void* mainRoot = Living(mainGo) ? Call(GoTransform, mainGo) : nullptr;
+ if (!Living(mainGo) || !Living(mainRoot)) {
+  Log("[HypnoNpcH] Male main actor unavailable");
+  return false;
+ }
+
+ // Fast path: crossfade in-place on existing bound male skeleton!
+ if (npcMaleH.active && npcMaleH.mainRoot == mainRoot && !npcMaleH.bones.empty()) {
+  for (auto& b : npcMaleH.bones) {
+   PoseMath::Quaternion curR{};
+   if (Living(b.bone) && Rotation(b.bone, curR)) { b.blendFromRot = curR; b.blendFromRotValid = true; }
+   PoseMath::Vector3 curP{};
+   if (b.hasPos && Living(b.bone) && Value(LocalPosition, b.bone, curP)) { b.blendFromPos = curP; b.blendFromPosValid = true; }
+  }
+  std::map<std::string, size_t> trIdx;
+  for (size_t i = 0; i < mClip->tracks.size(); ++i) trIdx[mClip->tracks[i].bone] = i;
+  for (auto& b : npcMaleH.bones) {
+   const std::string bn = Living(b.bone) ? ObjectName(b.bone) : std::string{};
+   auto tit = trIdx.find(bn);
+   if (tit != trIdx.end()) {
+    b.track = tit->second;
+    b.holdRot = false;
+    b.hasPos = !mClip->tracks[b.track].keys.empty() && mClip->tracks[b.track].keys.front().position.has_value();
+    b.holdPos = !b.hasPos;
+   } else {
+    b.track = mClip->tracks.size();
+    b.holdRot = true;
+   }
+  }
+  npcMaleH.clip = mClip;
+  npcMaleH.clipId = mClipId;
+  npcMaleH.rootOffsetLocal = r1Offset;
+  npcMaleH.xfT = 0.f;
+  Log("[HypnoNpcH] Male crossfade swap -> " + mClipId + " off=(" +
+      std::to_string(r1Offset.x) + "," + std::to_string(r1Offset.y) + "," + std::to_string(r1Offset.z) + ")");
+  return true;
+ }
+
+ StopNpcMaleH();
+ auto pins = std::make_unique<Pins>();
+ void* pGo = pins->Keep(mainGo);
+ void* pRoot = pins->Keep(mainRoot);
+ uint64_t lease = leases->acquire(pRoot, id);
+ if (!lease) {
+  Log("[HypnoNpcH] Male pose lease busy");
+  return false;
+ }
+ std::vector<Pose::FullBone> catalog;
+ if (!WalkBones(pRoot, 0, *pins, catalog, true)) {
+  leases->release(pRoot, id, lease);
+  Log("[HypnoNpcH] Male WalkBones failed");
+  return false;
+ }
+ std::map<std::string, void*> nodeByName;
+ std::map<std::string, void*> nodeByPath;
+ for (const auto& entry : catalog) {
+  const std::string nm = ObjectName(entry.bone);
+  if (nodeByName.find(nm) == nodeByName.end()) nodeByName[nm] = entry.bone;
+  nodeByPath[entry.info.key] = entry.bone;
+ }
+
+ std::vector<NpcMaleBone> bound;
+ std::vector<void*> chain;
+ for (size_t i = 0; i < mClip->tracks.size(); ++i) {
+  const auto& tr = mClip->tracks[i];
+  void* target = nullptr;
+  if (auto pit = nodeByPath.find(tr.bonePath); pit != nodeByPath.end() && ObjectName(pit->second) == tr.bone) {
+   target = pit->second;
+  } else if (auto nit = nodeByName.find(tr.bone); nit != nodeByName.end()) {
+   target = nit->second;
+  }
+  if (!Living(target)) continue;
+  NpcMaleBone b{};
+  b.bone = target;
+  b.track = i;
+  b.hasPos = !tr.keys.empty() && tr.keys.front().position.has_value();
+  if (!Rotation(target, b.baseRot)) continue;
+  if (b.hasPos && !Value(LocalPosition, target, b.basePos)) continue;
+  bound.push_back(b);
+  for (void* cur = target; cur && cur != pRoot && chain.size() < 256; ) {
+   if (std::find(chain.begin(), chain.end(), cur) == chain.end()) chain.push_back(cur);
+   cur = pins->Keep(Call(Parent, cur));
+  }
+ }
+ if (bound.size() < 6) {
+  leases->release(pRoot, id, lease);
+  Log("[HypnoNpcH] Male bound too few bones=" + std::to_string(bound.size()));
+  return false;
+ }
+ for (void* node : chain) {
+  if (!Living(node)) continue;
+  auto existing = std::find_if(bound.begin(), bound.end(), [&](const NpcMaleBone& b) { return b.bone == node; });
+  if (existing == bound.end()) {
+   NpcMaleBone hold{};
+   hold.bone = node;
+   hold.track = mClip->tracks.size();
+   hold.holdRot = true;
+   hold.holdPos = true;
+   if (!Rotation(node, hold.baseRot) || !Value(LocalPosition, node, hold.heldPos)) continue;
+   hold.basePos = hold.heldPos;
+   bound.push_back(hold);
+  } else if (!existing->hasPos) {
+   existing->holdPos = true;
+   if (Value(LocalPosition, node, existing->heldPos)) existing->basePos = existing->heldPos;
+  }
+ }
+
+ npcMaleH.origPos = {};
+ npcMaleH.origRot = {};
+ npcMaleH.savedPlacement = Value(Position, pRoot, npcMaleH.origPos) && Value(WorldRotation, pRoot, npcMaleH.origRot);
+ npcMaleH.pins = std::move(pins);
+ npcMaleH.mainGo = pGo;
+ npcMaleH.mainRoot = pRoot;
+ npcMaleH.lease = lease;
+ npcMaleH.rootOffsetLocal = r1Offset;
+ npcMaleH.clip = mClip;
+ npcMaleH.clipId = mClipId;
+ npcMaleH.bones = std::move(bound);
+ npcMaleH.xfT = 1.f;
+ npcMaleH.active = true;
+ Log("[HypnoNpcH] Male protagonist joined H-scene! clip=" + mClipId +
+     " bones=" + std::to_string(npcMaleH.bones.size()) +
+     " off=(" + std::to_string(r1Offset.x) + "," + std::to_string(r1Offset.y) + "," + std::to_string(r1Offset.z) + ")");
+ return true;
+}
+
+void UpdateNpcMaleH(float dt, float syncTime) {
+ if (!npcMaleH.active || !npcMaleH.clip) return;
+ if (!Living(npcMaleH.mainRoot) || !Living(npcBody.npcRoot) || !leases || !leases->owns(npcMaleH.mainRoot, id, npcMaleH.lease)) {
+  StopNpcMaleH();
+  return;
+ }
+ // Align male root directly to NPC root using the calibrated pairs.json 1|@root offset!
+ PoseMath::Vector3 npcPos{};
+ PoseMath::Quaternion npcRot{};
+ if (Value(Position, npcBody.npcRoot, npcPos) && Value(WorldRotation, npcBody.npcRoot, npcRot) && PoseMath::Normalize(npcRot)) {
+  const auto worldOff = PoseMath::Rotate(npcRot, npcMaleH.rootOffsetLocal);
+  const PoseMath::Vector3 malePos{npcPos.x - worldOff.x, npcPos.y - worldOff.y, npcPos.z - worldOff.z};
+  WriteValue(SetPosition, npcMaleH.mainRoot, malePos);
+  WriteValue(SetWorldRotation, npcMaleH.mainRoot, npcRot);
+ }
+ if (npcMaleH.xfT < 1.f) npcMaleH.xfT = std::min(1.f, npcMaleH.xfT + dt / 0.22f);
+ const float u = npcMaleH.xfT;
+ const float sm = u * u * (3.f - 2.f * u);
+ const float sampleT = (npcMaleH.clip->duration > 0.f) ? std::fmod(std::max(0.f, syncTime), npcMaleH.clip->duration) : 0.f;
+
+ for (auto& b : npcMaleH.bones) {
+  if (!Living(b.bone)) continue;
+  if (b.holdPos) {
+   if (WriteValue(SetLocalPosition, b.bone, b.heldPos)) { b.writtenPos = b.heldPos; b.wrotePos = true; }
+  } else if (b.hasPos && b.track < npcMaleH.clip->tracks.size()) {
+   PoseMath::Vector3 p = npcMaleH.clip->tracks[b.track].SamplePosition(sampleT);
+   if (sm < 1.f && b.blendFromPosValid) p = PoseMath::Lerp(b.blendFromPos, p, sm);
+   if (WriteValue(SetLocalPosition, b.bone, p)) { b.writtenPos = p; b.wrotePos = true; }
+  }
+  PoseMath::Quaternion r = b.holdRot ? b.baseRot : (b.track < npcMaleH.clip->tracks.size() ? npcMaleH.clip->tracks[b.track].Sample(sampleT) : b.baseRot);
+  if (sm < 1.f && !b.holdRot && b.blendFromRotValid) r = PoseMath::Nlerp(b.blendFromRot, r, sm);
+  if (WriteRotation(b.bone, r)) { b.writtenRot = r; b.wroteRot = true; }
+ }
+ if (npcMaleH.xfT >= 1.f) {
+  for (auto& b : npcMaleH.bones) { b.blendFromRotValid = false; b.blendFromPosValid = false; }
+ }
+}
+
 void PumpNpcBody(float dt) {
  const float safeDt = (std::isfinite(dt) && dt > 0.f) ? std::min(dt, 0.05f) : (1.f / 60.f);
  // Keep live reticle scanning active for Hypno-Cam (handles both squad operators & Valley IV NPCs)
@@ -1031,6 +1294,7 @@ void PumpNpcBody(float dt) {
  if (hypnoPendingNpcHStop) {
   hypnoPendingNpcHStop = false;
   hypnoNpcHActiveFlag = false;
+  StopNpcMaleH();
   StopNpcHSceneClip();
   if (npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr)) {
    WriteValue(SetLocalPosition, npcBody.headTrackTr, npcBody.headBaseLocalPos);
@@ -1058,7 +1322,8 @@ void PumpNpcBody(float dt) {
    }
    if (it != animationLibrary.end() && it->second) {
     StartNpcHSceneClip(it->second);
-    Log("[HypnoNpcH] Playing 21-bone FK clip=" + clipId + " dur=" + std::to_string(it->second->duration));
+    StartOrSwapNpcMaleH(hypnoPendingNpcPosKey, hypnoPendingNpcPhase);
+    Log("[HypnoNpcH] Playing synced 21-bone FK clip=" + clipId + " dur=" + std::to_string(it->second->duration));
    } else {
     Log("[HypnoNpcH] Missing female clip: " + clipId);
    }
@@ -1067,6 +1332,7 @@ void PumpNpcBody(float dt) {
  ExecutePendingHypnoCast();
  if (npcBody.clearRequest) {
   npcBody.clearRequest = false;
+  StopNpcMaleH();
   ClearNpcBodyBinding(false);
   npcBody.status = "已還原路人 NPC 原外觀";
   return;
@@ -1085,13 +1351,14 @@ void PumpNpcBody(float dt) {
   ApplyNpcStripStage(st);
  }
  if (!npcBody.enabled || !npcBody.active) return;
- // Only render our custom nude hw_body_female.hwb when fully stripped (stage 2) or in H-scene!
- // At stage 0 (clothed) and stage 1 (outer cloth stripped -> native Endfield skin!), keep native renderers untouched.
- if (npcBody.stripStage < 2 && !npcBody.hSceneActive) {
+ // Render hw_body_female.hwb at BOTH Stage 1 (bra+panties) and Stage 2 (nude), or during H-scene!
+ // At Stage 0 (fully clothed), keep 100% original Endfield NPC outfit untouched.
+ if (npcBody.stripStage < 1 && !npcBody.hSceneActive) {
   EaiLiquidD3D::ClearNpcBodyFrame();
   return;
  }
  if (!Living(npcBody.npcGo) || !Living(npcBody.npcRoot)) {
+  StopNpcMaleH();
   ClearNpcBodyBinding(true);
   npcBody.status = "鎖定的 NPC 已離開場景";
   return;
@@ -1119,6 +1386,7 @@ void PumpNpcBody(float dt) {
  EaiNpcBody::NpcBodyFrame frame{};
  frame.active = true;
  frame.boneCount = uint32_t(npcBody.asset.bones.size());
+ frame.underwearMask = (npcBody.stripStage == 1 && !npcBody.hSceneActive) ? 1.f : 0.f;
 
  if (npcBody.useFk) {
   ReferenceMatrix rootWorld{};
@@ -1131,6 +1399,7 @@ void PumpNpcBody(float dt) {
    npcBody.hTime += safeDt * animationSpeed;
    npcBody.hTime = std::fmod(npcBody.hTime, npcBody.hPartnerClip->duration);
    evaluatedClip = EvaluateNpcFkFromClip(*npcBody.hPartnerClip, npcBody.hTime, npcBody.bodyScale, targetPos, targetRot);
+   UpdateNpcMaleH(safeDt, npcBody.hTime);
   }
   if (!evaluatedClip) {
    EvaluateNpcFkProcedural(safeDt, npcBody.bodyScale, targetPos, targetRot);
@@ -1194,6 +1463,7 @@ void PumpNpcBody(float dt) {
  if (st.drawsRendered > 0 && !npcBody.drawLogged) {
   npcBody.drawLogged = true;
   Log("[NpcBody] D3D11 skinned body active! draws=" + std::to_string(st.drawsRendered) +
-      " verts=" + std::to_string(st.lastVerts) + " idx=" + std::to_string(st.lastIndices));
+      " verts=" + std::to_string(st.lastVerts) + " idx=" + std::to_string(st.lastIndices) +
+      " underwear=" + std::to_string(int(frame.underwearMask > 0.5f)));
  }
 }
