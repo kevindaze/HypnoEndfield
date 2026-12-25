@@ -1059,6 +1059,9 @@ struct NpcMaleHState {
  bool savedPlacement = false;
  PoseMath::Vector3 origPos{};
  PoseMath::Quaternion origRot{};
+ bool anchorValid = false;
+ PoseMath::Vector3 anchorNpcPos{};
+ PoseMath::Quaternion anchorNpcRot{};
  PoseMath::Vector3 rootOffsetLocal{}; // 1|@root offset in meters (partner relative to male)
  std::shared_ptr<ImportedAnimation::Clip> clip;
  std::vector<NpcMaleBone> bones;
@@ -1088,6 +1091,7 @@ void StopNpcMaleH() {
  npcMaleH.mainGo = nullptr;
  npcMaleH.lease = 0;
  npcMaleH.savedPlacement = false;
+ npcMaleH.anchorValid = false;
  npcMaleH.active = false;
  npcMaleH.clipId.clear();
 }
@@ -1231,6 +1235,12 @@ bool StartOrSwapNpcMaleH(const std::string& posKey, const std::string& phase) {
  npcMaleH.origPos = {};
  npcMaleH.origRot = {};
  npcMaleH.savedPlacement = Value(Position, pRoot, npcMaleH.origPos) && Value(WorldRotation, pRoot, npcMaleH.origRot);
+ npcMaleH.anchorNpcPos = {};
+ npcMaleH.anchorNpcRot = {};
+ npcMaleH.anchorValid = Living(npcBody.npcRoot) &&
+                        Value(Position, npcBody.npcRoot, npcMaleH.anchorNpcPos) &&
+                        Value(WorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot) &&
+                        PoseMath::Normalize(npcMaleH.anchorNpcRot);
  npcMaleH.pins = std::move(pins);
  npcMaleH.mainGo = pGo;
  npcMaleH.mainRoot = pRoot;
@@ -1241,8 +1251,11 @@ bool StartOrSwapNpcMaleH(const std::string& posKey, const std::string& phase) {
  npcMaleH.bones = std::move(bound);
  npcMaleH.xfT = 1.f;
  npcMaleH.active = true;
- Log("[HypnoNpcH] Male protagonist joined H-scene! clip=" + mClipId +
-     " bones=" + std::to_string(npcMaleH.bones.size()) +
+ const std::string mainCharName = Presets::Identity(ObjectName(pGo));
+ Log("[HypnoNpcH] Male protagonist joined H-scene! main=" + mainCharName +
+     " clip=" + mClipId + " bones=" + std::to_string(npcMaleH.bones.size()) +
+     " anchor=(" + std::to_string(npcMaleH.anchorNpcPos.x) + "," + std::to_string(npcMaleH.anchorNpcPos.y) + "," + std::to_string(npcMaleH.anchorNpcPos.z) + ")" +
+     " orig=(" + std::to_string(npcMaleH.origPos.x) + "," + std::to_string(npcMaleH.origPos.y) + "," + std::to_string(npcMaleH.origPos.z) + ")" +
      " off=(" + std::to_string(r1Offset.x) + "," + std::to_string(r1Offset.y) + "," + std::to_string(r1Offset.z) + ")");
  return true;
 }
@@ -1253,14 +1266,23 @@ void UpdateNpcMaleH(float dt, float syncTime) {
   StopNpcMaleH();
   return;
  }
- // Align male root directly to NPC root using the calibrated pairs.json 1|@root offset!
- PoseMath::Vector3 npcPos{};
- PoseMath::Quaternion npcRot{};
- if (Value(Position, npcBody.npcRoot, npcPos) && Value(WorldRotation, npcBody.npcRoot, npcRot) && PoseMath::Normalize(npcRot)) {
-  const auto worldOff = PoseMath::Rotate(npcRot, npcMaleH.rootOffsetLocal);
-  const PoseMath::Vector3 malePos{npcPos.x - worldOff.x, npcPos.y - worldOff.y, npcPos.z - worldOff.z};
+ // Use the IMMUTABLE anchor captured at H-scene start (never chase live moving transforms!).
+ if (!npcMaleH.anchorValid) {
+  npcMaleH.anchorValid = Value(Position, npcBody.npcRoot, npcMaleH.anchorNpcPos) &&
+                         Value(WorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot) &&
+                         PoseMath::Normalize(npcMaleH.anchorNpcRot);
+ }
+ if (npcMaleH.anchorValid) {
+  const auto worldOff = PoseMath::Rotate(npcMaleH.anchorNpcRot, npcMaleH.rootOffsetLocal);
+  const PoseMath::Vector3 malePos{
+   npcMaleH.anchorNpcPos.x - worldOff.x,
+   npcMaleH.anchorNpcPos.y - worldOff.y,
+   npcMaleH.anchorNpcPos.z - worldOff.z
+  };
+  WriteValue(SetPosition, npcBody.npcRoot, npcMaleH.anchorNpcPos);
+  WriteValue(SetWorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot);
   WriteValue(SetPosition, npcMaleH.mainRoot, malePos);
-  WriteValue(SetWorldRotation, npcMaleH.mainRoot, npcRot);
+  WriteValue(SetWorldRotation, npcMaleH.mainRoot, npcMaleH.anchorNpcRot);
  }
  if (npcMaleH.xfT < 1.f) npcMaleH.xfT = std::min(1.f, npcMaleH.xfT + dt / 0.22f);
  const float u = npcMaleH.xfT;

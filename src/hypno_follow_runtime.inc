@@ -171,7 +171,7 @@ void PumpHypnoFollow(float dt) {
  RestoreHypnoFollowBones();
 
  if (!hypnoFollow.enabled) return;
- if (pose.pins && pose.mode == Mode::Custom) {
+ if ((pose.pins && pose.mode == Mode::Custom) || hypnoNpcHActiveFlag) {
   hypnoFollow.status = "H 互動中（暫停跟隨）";
   return;
  }
