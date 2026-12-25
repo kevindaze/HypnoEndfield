@@ -51,6 +51,8 @@ struct NpcBodyState {
  struct DetachedHeadPart {
   void* tr = nullptr;
   std::string name;
+  int boneIdx = 4; // 4 = Bip001_Head (hair/hs), 0 = Bip001_Pelvis (tail), 2 = Bip001_Spine2 (wing)
+  bool useRootFrame = false;
   PoseMath::Vector3 baseLocalPos{};
   PoseMath::Quaternion baseLocalRot{};
   PoseMath::Vector3 relPosFromHead{};
@@ -538,19 +540,28 @@ bool BindNpcBodyGo(void* go) {
                           PoseMath::Normalize(baseHeadWRot);
    if (haveHeadW) {
     const auto invHeadW = PoseMath::Inverse(baseHeadWRot);
+    PoseMath::Vector3 baseRootWPos{};
+    PoseMath::Quaternion baseRootWRot{};
+    const bool haveRootW = Value(Position, pRoot, baseRootWPos) &&
+                           Value(WorldRotation, pRoot, baseRootWRot) &&
+                           PoseMath::Normalize(baseRootWRot);
+    const auto invRootW = PoseMath::Inverse(baseRootWRot);
     for (void* smr : headKeep) {
      if (!Living(smr)) continue;
      const std::string smrLower = NpcMat::Lower(ObjectName(smr));
-     // Keep tails/wings visible (never stripped), but DO NOT glue them onto the head!
-     if (smrLower.find("tail") != std::string::npos || smrLower.find("wing") != std::string::npos) continue;
+     const bool isTail = (smrLower.find("tail") != std::string::npos);
+     const bool isWing = (!isTail && smrLower.find("wing") != std::string::npos);
+     const int anchorBoneIdx = isTail ? 0 : (isWing ? 2 : 4);
+     void* anchorTr = (isTail || isWing) ? npcBody.bones[anchorBoneIdx].tr : headTr;
+     if (!Living(anchorTr)) anchorTr = headTr;
      void* smrTr = Call(ComponentTransform, smr);
-     if (!Living(smrTr) || smrTr == pRoot || smrTr == headTr) continue;
-     // Skip if already a descendant of headTr (it automatically follows headTr!)
-     bool underHead = false;
+     if (!Living(smrTr) || smrTr == pRoot || smrTr == anchorTr) continue;
+     // Skip if already a descendant of its anchor bone (it automatically follows it!)
+     bool underAnchor = false;
      for (void* cur = Call(Parent, smrTr); cur && cur != pRoot; cur = Call(Parent, cur)) {
-      if (cur == headTr) { underHead = true; break; }
+      if (cur == anchorTr) { underAnchor = true; break; }
      }
-     if (underHead) continue;
+     if (underAnchor) continue;
      void* pSmrTr = pins->Keep(smrTr);
      bool dup = false;
      for (const auto& ex : npcBody.headParts) if (ex.tr == pSmrTr) { dup = true; break; }
@@ -558,15 +569,29 @@ bool BindNpcBodyGo(void* go) {
      NpcBodyState::DetachedHeadPart hp{};
      hp.tr = pSmrTr;
      hp.name = ObjectName(smr);
+     hp.boneIdx = anchorBoneIdx;
+     hp.useRootFrame = (isTail || isWing) && haveRootW;
      PoseMath::Vector3 pw{};
      PoseMath::Quaternion rw{};
      if (!Value(LocalPosition, pSmrTr, hp.baseLocalPos) || !Rotation(pSmrTr, hp.baseLocalRot) ||
          !Value(Position, pSmrTr, pw) || !Value(WorldRotation, pSmrTr, rw) || !PoseMath::Normalize(rw)) continue;
-     hp.relPosFromHead = PoseMath::Rotate(invHeadW, {pw.x - baseHeadWPos.x, pw.y - baseHeadWPos.y, pw.z - baseHeadWPos.z});
-     hp.relRotFromHead = PoseMath::Multiply(invHeadW, rw);
-     PoseMath::Normalize(hp.relRotFromHead);
-     Log("[NpcBody] Attached detached headPart='" + hp.name + "' parent='" +
-         (Living(Call(Parent, pSmrTr)) ? ObjectName(Call(Parent, pSmrTr)) : std::string("?")) +
+     if (hp.useRootFrame) {
+      // For tail (Pelvis=0) & wing (Spine2=2), compute offset relative to the EXACT FK rest bone position
+      // in clean Unity Y-up root frame so Stage 1 has ZERO snap and Endfield bone-local axes never twist it!
+      const auto& rb = npcBody.asset.bones[anchorBoneIdx].restPos;
+      const auto restOffW = PoseMath::Rotate(baseRootWRot, {rb[0] * rootScale, rb[1] * rootScale, rb[2] * rootScale});
+      const PoseMath::Vector3 anchorWPos{baseRootWPos.x + restOffW.x, baseRootWPos.y + restOffW.y, baseRootWPos.z + restOffW.z};
+      hp.relPosFromHead = PoseMath::Rotate(invRootW, {pw.x - anchorWPos.x, pw.y - anchorWPos.y, pw.z - anchorWPos.z});
+      hp.relRotFromHead = PoseMath::Multiply(invRootW, rw);
+      PoseMath::Normalize(hp.relRotFromHead);
+     } else {
+      hp.relPosFromHead = PoseMath::Rotate(invHeadW, {pw.x - baseHeadWPos.x, pw.y - baseHeadWPos.y, pw.z - baseHeadWPos.z});
+      hp.relRotFromHead = PoseMath::Multiply(invHeadW, rw);
+      PoseMath::Normalize(hp.relRotFromHead);
+     }
+     Log("[NpcBody] Attached detached " + std::string(isTail ? "tailPart" : (isWing ? "wingPart" : "headPart")) +
+         "='" + hp.name + "' bone=" + std::to_string(hp.boneIdx) +
+         " parent='" + (Living(Call(Parent, pSmrTr)) ? ObjectName(Call(Parent, pSmrTr)) : std::string("?")) +
          "' rel=(" + std::to_string(hp.relPosFromHead.x).substr(0, 6) + "," +
          std::to_string(hp.relPosFromHead.y).substr(0, 6) + "," +
          std::to_string(hp.relPosFromHead.z).substr(0, 6) + ")");
@@ -1746,10 +1771,29 @@ void PumpNpcBody(float dt) {
     haveHeadQ = PoseMath::Normalize(worldHeadQ);
     if (haveHeadQ) WriteValue(SetWorldRotation, npcBody.headTrackTr, worldHeadQ);
    }
-   // Also move any detached head/hair/headset SMRs (CPU-animated siblings not parented under Bip001_Head!)
+   // Also move any detached head/hair/headset (Head=4), tail (Pelvis=0), and wing (Spine2=2) SMRs!
    if (haveHeadQ) {
     for (const auto& part : npcBody.headParts) {
      if (!part.tr || !Living(part.tr)) continue;
+     if (part.useRootFrame && part.boneIdx >= 0 && part.boneIdx < int(EaiNpcBody::kMaxBones)) {
+      const auto& bp = npcBody.fkCurPos[part.boneIdx];
+      const PoseMath::Vector3 boneWPos{
+       m[0] * bp.x + m[4] * bp.y + m[8] * bp.z + m[12],
+       m[1] * bp.x + m[5] * bp.y + m[9] * bp.z + m[13],
+       m[2] * bp.x + m[6] * bp.y + m[10] * bp.z + m[14],
+      };
+      auto boneWQ = PoseMath::Multiply(rootWorldQ, npcBody.fkCurRot[part.boneIdx]);
+      if (PoseMath::Normalize(boneWQ)) {
+       const auto rOff = PoseMath::Rotate(boneWQ, part.relPosFromHead);
+       const PoseMath::Vector3 partPos{boneWPos.x + rOff.x, boneWPos.y + rOff.y, boneWPos.z + rOff.z};
+       auto partRot = PoseMath::Multiply(boneWQ, part.relRotFromHead);
+       if (PoseMath::Normalize(partRot)) {
+        WriteValue(SetPosition, part.tr, partPos);
+        WriteValue(SetWorldRotation, part.tr, partRot);
+       }
+      }
+      continue;
+     }
      const auto rOff = PoseMath::Rotate(worldHeadQ, part.relPosFromHead);
      const PoseMath::Vector3 partPos{worldHead.x + rOff.x, worldHead.y + rOff.y, worldHead.z + rOff.z};
      auto partRot = PoseMath::Multiply(worldHeadQ, part.relRotFromHead);
