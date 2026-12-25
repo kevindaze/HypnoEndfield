@@ -901,11 +901,10 @@ void UpdateInteractiveStyle(bool interactive) {
   if (!h) continue;
   LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
   if (interactive) ex &= ~LONG_PTR(WS_EX_TRANSPARENT);
-  else ex |= LONG_PTR(WS_EX_TRANSPARENT) | LONG_PTR(WS_EX_NOACTIVATE);
-  if (h == phoneWnd) {
-   if (interactive) ex &= ~LONG_PTR(WS_EX_NOACTIVATE);
-   else ex |= LONG_PTR(WS_EX_NOACTIVATE);
-  }
+  else ex |= LONG_PTR(WS_EX_TRANSPARENT);
+  // ALWAYS keep WS_EX_NOACTIVATE on spatial HUD widgets so clicking buttons NEVER steals focus from Endfield!
+  // (Allows continuous WASD movement & mouse camera rotation while holding the hypnosis phone!)
+  ex |= LONG_PTR(WS_EX_NOACTIVATE);
   SetWindowLongPtrW(h, GWL_EXSTYLE, ex);
   SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
  }
@@ -1395,7 +1394,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
  const int wid = WidgetFromHwnd(hwnd);
  const int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l);
  switch (msg) {
-  case WM_MOUSEACTIVATE: return editing.load() ? MA_ACTIVATE : MA_NOACTIVATE;
+  case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
   case WM_KEYDOWN:
    if (w == VK_ESCAPE && editing.load()) {
     if (pickerMode != PickerNone) {

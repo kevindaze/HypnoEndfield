@@ -221,20 +221,22 @@ float4 PSMain(VSOut i) : SV_TARGET {
   float3 intimateCol = targetLin * float3(0.78, 0.36, 0.34);
   albedo = lerp(skinCol, intimateCol, blush * 0.55);
 
-  // Stage 1 fitted Endfield sports bra & panties in Perlica A-pose rest space (tight ax<=0.145 so arms stay clean!)
+  // Stage 1 fitted Endfield sports bra & panties in Perlica A-pose rest space (tight cup/ribcage fit, zero arm/armpit spill!)
   if (gCamPos.w > 0.5) {
    float lx = i.localPos.x;
    float ly = i.localPos.y;
    float lz = i.localPos.z;
    float ax = abs(lx);
-   bool inBra = ((ly >= 1.190 && ly <= 1.275 && ax <= 0.148) ||
-                 (lz > 0.005 && ly >= 1.190 && ly <= 1.330 && ax <= 0.145) ||
-                 (ly >= 1.255 && ly <= 1.375 && ax >= 0.048 && ax <= 0.072));
-   bool braTrim = inBra && (ly <= 1.206);
+   float braMaxX = (lz > 0.015) ? 0.122 : 0.114;
+   float braTopY = 1.320 - smoothstep(0.085, 0.125, ax) * 0.055;
+   bool inBra = ((ly >= 1.190 && ly <= 1.262 && ax <= 0.118) ||
+                 (lz > 0.005 && ly >= 1.190 && ly <= braTopY && ax <= braMaxX) ||
+                 (ly >= 1.255 && ly <= 1.375 && ax >= 0.048 && ax <= 0.068));
+   bool braTrim = inBra && (ly <= 1.205);
    float tHip = saturate(ax / 0.145);
    float pBot = (lz >= 0.0) ? (0.875 + 0.105 * tHip) : (0.875 + 0.088 * tHip);
    float pTop = 1.035 - ((lz >= 0.0) ? (0.024 * (1.0 - tHip)) : 0.0);
-   bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.19);
+   bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.185);
    bool pantyTrim = inPanty && (ly >= pTop - 0.015);
    if (inBra || inPanty) {
     albedo = (braTrim || pantyTrim) ? float3(0.14, 0.14, 0.18) : float3(0.80, 0.81, 0.85);
@@ -1740,22 +1742,23 @@ bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3]) {
       const float r = toLin(row[x * 4 + 0]);
       const float gv = toLin(row[x * 4 + 1]);
       const float b = toLin(row[x * 4 + 2]);
-      // Filter genuine skin-tone samples (reject hair, black outlines, sclera, clothing, pure grey)
+      // Filter strictly to bright genuine skin hues (reject dark stockings, leather, brows, outlines, hair, pure grey)
       const float lum = 0.299f * r + 0.587f * gv + 0.114f * b;
-      if (lum > 0.06f && lum < 0.92f && r > gv * 1.06f && gv >= b * 0.72f && r > b * 1.12f && count < (kW * kH)) {
+      if (lum >= 0.30f && lum <= 0.92f && r > gv * 1.01f && gv >= b * 0.78f && r >= b * 1.06f && (r - b) <= 0.55f && count < (kW * kH)) {
        rs[count] = r; gs[count] = gv; bs[count] = b; ++count;
       }
      }
     }
     ctx->Unmap(stg, 0);
-    if (count >= 10) {
+    if (count >= 6) {
      std::sort(rs, rs + count);
      std::sort(gs, gs + count);
      std::sort(bs, bs + count);
-     const size_t mid = count / 2;
-     outLinRgb[0] = rs[mid];
-     outLinRgb[1] = gs[mid];
-     outLinRgb[2] = bs[mid];
+     // Use 75th percentile (lit skin tone) so facial shadows/creases never darken the matched body!
+     const size_t idx = (std::min)(count - 1, (count * 3) / 4);
+     outLinRgb[0] = rs[idx];
+     outLinRgb[1] = gs[idx];
+     outLinRgb[2] = bs[idx];
      got = true;
     }
    }

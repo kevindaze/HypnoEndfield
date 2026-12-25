@@ -60,6 +60,10 @@ struct NpcBodyState {
  };
  std::vector<DetachedHeadPart> headParts;
  std::string autoAlignLogSig;
+ PoseMath::Vector3 prevRootPos{};
+ bool prevRootPosValid = false;
+ float measuredSpeed = 0.f;
+ bool lastWalkingLogged = false;
  int skinPreset = 0; // 0=自動, 1=白皙, 2=自然, 3=冷白, 4=暖麥, 5=深褐
  bool autoSkinValid = false;
  float autoSkinLin[3]{0.7379f, 0.5647f, 0.4564f};
@@ -215,6 +219,9 @@ inline bool IsHeadPartName(const std::string& lower) {
 inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const std::vector<void*>& bodyHide) {
  npcBody.autoSkinValid = false;
  npcBody.autoSkinSource.clear();
+ npcBody.prevRootPosValid = false;
+ npcBody.measuredSpeed = 0.f;
+ npcBody.lastWalkingLogged = false;
  if (!runtime || !runtime->string_new || !methods[MatGetTexId].resolved.method_info ||
      !methods[MaterialHasProperty].resolved.method_info ||
      !methods[ShaderPropertyToId].resolved.method_info || !methods[TexGetNativePtr].resolved.method_info) {
@@ -264,6 +271,12 @@ inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const st
      if (!Value(TexGetNativePtr, tex, nativePtr) || !nativePtr) continue;
      float rgb[3]{};
      if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb)) {
+      const float lum = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2];
+      // Reject dark composite body_* atlases (stockings/boots/leather) that would wrongly turn pale NPCs dark brown!
+      if (!requireFaceOrHead && lum < 0.42f) {
+       Log("[NpcSkin] Rejected dark body atlas sample '" + ObjectName(smr) + "' lum=" + std::to_string(lum).substr(0, 5));
+       continue;
+      }
       npcBody.autoSkinLin[0] = rgb[0];
       npcBody.autoSkinLin[1] = rgb[1];
       npcBody.autoSkinLin[2] = rgb[2];
@@ -280,8 +293,9 @@ inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const st
   }
   return false;
  };
- if (trySmrList(bodyHide, false)) return true;
+ // ALWAYS prefer face/head texture FIRST (pure skin!), then fallback to body_* only if safe & bright!
  if (trySmrList(headKeep, true)) return true;
+ if (trySmrList(bodyHide, false)) return true;
  Log("[NpcSkin] Auto-sample unavailable for '" + npcBody.npcName + "', using Perlica natural baseline");
  return false;
 }
@@ -382,6 +396,9 @@ void ClearNpcBodyBinding(bool keepEnabled = true) {
  npcBody.headBaseSaved = false;
  npcBody.autoSkinValid = false;
  npcBody.autoSkinSource.clear();
+ npcBody.prevRootPosValid = false;
+ npcBody.measuredSpeed = 0.f;
+ npcBody.lastWalkingLogged = false;
  RestoreNpcBodyRenderers();
  EaiLiquidD3D::ClearNpcBodyFrame();
  npcBody.pins.reset();
@@ -1161,9 +1178,19 @@ void EvaluateNpcFkProcedural(float dt, float scale,
                              std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones>& outPos,
                              std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones>& outRot) {
  npcBody.fkIdlePhase += dt * 1.9f;
- const bool walking = hypnoFollow.enabled && hypnoLockedIsNpc && hypnoFollow.currentSpeed > 0.04f;
- const float amp = walking ? std::clamp(hypnoFollow.currentSpeed / 2.2f, 0.f, 1.15f) : 0.f;
- if (walking) npcBody.fkWalkPhase += dt * (6.5f + 2.8f * amp);
+ // Combine PumpHypnoFollow speed AND actual measured world-root velocity so walking ALWAYS animates!
+ const float followSpd = (hypnoFollow.enabled && hypnoLockedIsNpc) ? hypnoFollow.currentSpeed : 0.f;
+ const float effSpeed = std::max(followSpd, npcBody.measuredSpeed);
+ const bool walking = effSpeed > 0.08f;
+ if (walking != npcBody.lastWalkingLogged) {
+  npcBody.lastWalkingLogged = walking;
+  Log("[NpcWalk] walking=" + std::to_string(int(walking)) +
+      " eff=" + std::to_string(effSpeed).substr(0, 5) +
+      " follow=" + std::to_string(followSpd).substr(0, 5) +
+      " root=" + std::to_string(npcBody.measuredSpeed).substr(0, 5));
+ }
+ const float amp = walking ? std::clamp(effSpeed / 1.9f, 0.25f, 1.25f) : 0.f;
+ if (walking) npcBody.fkWalkPhase += dt * (7.2f + 2.6f * amp);
 
  const float sw = std::sin(npcBody.fkWalkPhase);
  const float breath = std::sin(npcBody.fkIdlePhase);
@@ -1171,30 +1198,30 @@ void EvaluateNpcFkProcedural(float dt, float scale,
  for (auto& q : local) q = {};
 
  // Pelvis subtle bounce + twist while walking, soft hip shift while idle
- local[0] = NpcFk::EulerDeg(walking ? 3.f * amp : 0.f, walking ? -sw * 4.5f * amp : breath * 1.2f, walking ? sw * 2.5f * amp : 0.f);
+ local[0] = NpcFk::EulerDeg(walking ? 4.f * amp : 0.f, walking ? -sw * 5.5f * amp : breath * 1.2f, walking ? sw * 3.2f * amp : 0.f);
  // Spine & Spine2 breathing + counter-twist
- local[1] = NpcFk::EulerDeg(breath * 1.4f, walking ? sw * 3.5f * amp : 0.f, 0.f);
- local[2] = NpcFk::EulerDeg(breath * 1.6f, walking ? sw * 3.0f * amp : 0.f, 0.f);
+ local[1] = NpcFk::EulerDeg(breath * 1.4f, walking ? sw * 4.5f * amp : 0.f, 0.f);
+ local[2] = NpcFk::EulerDeg(breath * 1.6f, walking ? sw * 3.5f * amp : 0.f, 0.f);
  local[4] = NpcFk::EulerDeg(-breath * 1.2f, 0.f, 0.f);
 
  // Drop arms down naturally to sides relative to rest pose (HWB1 Kikyo = T-pose 0 deg, HWB2 Perlica = A-pose ~50.5 deg!):
  const float armDrop = std::max(0.f, 74.f - npcBody.asset.armRestDropDeg);
  local[5] = NpcFk::EulerDeg(0.f, 0.f, 4.f + breath * 1.0f);
- local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, armDrop);
- local[7] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, -sw) * 14.f * amp) : -10.f, 0.f, 0.f);
+ local[6] = NpcFk::EulerDeg(walking ? sw * 24.f * amp : 2.f, 0.f, armDrop);
+ local[7] = NpcFk::EulerDeg(walking ? -(10.f + std::max(0.f, -sw) * 18.f * amp) : -10.f, 0.f, 0.f);
  local[9] = NpcFk::EulerDeg(0.f, 0.f, -4.f - breath * 1.0f);
- local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, -armDrop);
- local[11] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, sw) * 14.f * amp) : -10.f, 0.f, 0.f);
+ local[10] = NpcFk::EulerDeg(walking ? -sw * 24.f * amp : 2.f, 0.f, -armDrop);
+ local[11] = NpcFk::EulerDeg(walking ? -(10.f + std::max(0.f, sw) * 18.f * amp) : -10.f, 0.f, 0.f);
 
- // Legs: natural straight stance when idle, full thigh/calf stride when walking!
- local[13] = NpcFk::EulerDeg(walking ? -sw * 28.f * amp : 0.f, 0.f, 1.5f);
- local[14] = NpcFk::EulerDeg(walking ? (std::max(0.f, sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
- local[15] = NpcFk::EulerDeg(walking ? -sw * 8.f * amp : 0.f, 0.f, 0.f);
- local[17] = NpcFk::EulerDeg(walking ? sw * 28.f * amp : 0.f, 0.f, -1.5f);
- local[18] = NpcFk::EulerDeg(walking ? (std::max(0.f, -sw) * 38.f * amp + 4.f * amp) : 1.f, 0.f, 0.f);
- local[19] = NpcFk::EulerDeg(walking ? sw * 8.f * amp : 0.f, 0.f, 0.f);
+ // Legs: natural straight stance when idle, crisp thigh/calf/foot stride when walking!
+ local[13] = NpcFk::EulerDeg(walking ? -sw * 34.f * amp : 0.f, 0.f, 1.5f);
+ local[14] = NpcFk::EulerDeg(walking ? (std::max(0.f, sw) * 44.f * amp + 5.f * amp) : 1.f, 0.f, 0.f);
+ local[15] = NpcFk::EulerDeg(walking ? -sw * 10.f * amp : 0.f, 0.f, 0.f);
+ local[17] = NpcFk::EulerDeg(walking ? sw * 34.f * amp : 0.f, 0.f, -1.5f);
+ local[18] = NpcFk::EulerDeg(walking ? (std::max(0.f, -sw) * 44.f * amp + 5.f * amp) : 1.f, 0.f, 0.f);
+ local[19] = NpcFk::EulerDeg(walking ? sw * 10.f * amp : 0.f, 0.f, 0.f);
 
- const float bobY = walking ? (std::fabs(sw) * 0.025f * amp) : (breath * 0.004f);
+ const float bobY = walking ? (std::fabs(sw) * 0.032f * amp) : (breath * 0.004f);
  const int* parents = npcBody.fallbackParent;
  const uint32_t nb = uint32_t(npcBody.asset.bones.size());
  for (uint32_t i = 0; i < nb; ++i) {
@@ -1694,6 +1721,14 @@ void PumpNpcBody(float dt) {
 
  PoseMath::Vector3 npcPos{};
  if (Value(Position, npcBody.npcRoot, npcPos)) {
+  if (npcBody.prevRootPosValid && safeDt > 1e-4f) {
+   const float rawSpd = std::hypot(npcPos.x - npcBody.prevRootPos.x, npcPos.z - npcBody.prevRootPos.z) / safeDt;
+   // Clamp teleport spikes (>10 m/s) and smooth for crisp walk/stop transitions
+   const float clamped = (rawSpd > 10.f) ? 0.f : rawSpd;
+   npcBody.measuredSpeed += (clamped - npcBody.measuredSpeed) * (1.f - std::exp(-12.f * safeDt));
+  }
+  npcBody.prevRootPos = npcPos;
+  npcBody.prevRootPosValid = true;
   npcPos.y += 0.9f;
   WriteValue(SetPosition, liquidState.d3dMarkerTr, npcPos);
   const float s = liquidState.d3dTriedLitRetry ? 0.08f : 3.2f;

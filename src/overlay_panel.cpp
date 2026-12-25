@@ -177,35 +177,44 @@ void SetExpanded(HWND window,bool open){if(open==expanded&&editing==open)return;
   ownerWasEnabled=IsWindowEnabled(owner)!=FALSE;
   editing=true;expanded=true;modalError.clear();
   if(useHud){
+   // HypnoWorker 1.4 pass-through mode: NEVER disable or steal foreground focus from Endfield!
+   // Players can keep walking with WASD & turning camera freely while holding the hypnosis phone!
    HypnoHud::phoneOpen=true;
    RECT cr{};POINT org{};
    if(GetClientRect(owner,&cr)&&ClientToScreen(owner,&org)){
     HypnoHud::UpdateAll(window,GetCurrentProcessId());
    }
    HypnoHud::UpdateInteractiveStyle(true);
+   ownerWasEnabled=false;
+   HudLog("[PanelUi] SetExpanded open=1 useHud=1 passthrough=1 target="+std::to_string(reinterpret_cast<uintptr_t>(target))+
+          " owner="+std::to_string(reinterpret_cast<uintptr_t>(owner)));
+   ClipCursor(nullptr);
+   cursorIncrements=0;
+   while(cursorIncrements<16){++cursorIncrements;if(ShowCursor(TRUE)>=0)break;}
+   SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
+  }else{
+   SetWindowLongPtrW(target,GWL_EXSTYLE,GetWindowLongPtrW(target,GWL_EXSTYLE)&~LONG_PTR(WS_EX_NOACTIVATE));
+   ShowWindow(target,SW_SHOW);
+   BringWindowToTop(target);
+   const DWORD fgTid=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
+   const DWORD myTid=GetCurrentThreadId();
+   if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,TRUE);
+   const BOOL fgOk=SetForegroundWindow(target);
+   const DWORD fgErr=fgOk?0:GetLastError();
+   SetFocus(target);
+   if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,FALSE);
+   if(fgOk&&ownerWasEnabled)EnableWindow(owner,FALSE);
+   else ownerWasEnabled=false;
+   if(!fgOk){
+    modalError=T(L"已開啟 UI（若焦點未切換請再點一下手機）");
+   }
+   HudLog("[PanelUi] SetExpanded open=1 useHud=0 target="+std::to_string(reinterpret_cast<uintptr_t>(target))+
+          " owner="+std::to_string(reinterpret_cast<uintptr_t>(owner))+" fgOk="+std::to_string(fgOk!=FALSE)+" err="+std::to_string(fgErr));
+   ClipCursor(nullptr);
+   cursorIncrements=0;
+   while(cursorIncrements<16){++cursorIncrements;if(ShowCursor(TRUE)>=0)break;}
+   SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
   }
-  SetWindowLongPtrW(target,GWL_EXSTYLE,GetWindowLongPtrW(target,GWL_EXSTYLE)&~LONG_PTR(WS_EX_NOACTIVATE));
-  ShowWindow(target,SW_SHOW);
-  BringWindowToTop(target);
-  const DWORD fgTid=GetWindowThreadProcessId(GetForegroundWindow(),nullptr);
-  const DWORD myTid=GetCurrentThreadId();
-  if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,TRUE);
-  const BOOL fgOk=SetForegroundWindow(target);
-  const DWORD fgErr=fgOk?0:GetLastError();
-  SetFocus(target);
-  if(fgTid&&fgTid!=myTid)AttachThreadInput(fgTid,myTid,FALSE);
-  if(fgOk&&ownerWasEnabled)EnableWindow(owner,FALSE);
-  else ownerWasEnabled=false;
-  if(!fgOk){
-   // Keep HUD visible and interactive even if Windows blocks foreground transfer.
-   modalError=T(L"已開啟 UI（若焦點未切換請再點一下手機）");
-  }
-  HudLog("[PanelUi] SetExpanded open=1 useHud="+std::to_string(useHud)+" target="+std::to_string(reinterpret_cast<uintptr_t>(target))+
-         " owner="+std::to_string(reinterpret_cast<uintptr_t>(owner))+" fgOk="+std::to_string(fgOk!=FALSE)+" err="+std::to_string(fgErr));
-  ClipCursor(nullptr);
-  cursorIncrements=0;
-  while(cursorIncrements<16){++cursorIncrements;if(ShowCursor(TRUE)>=0)break;}
-  SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
  }
  else {
   DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
