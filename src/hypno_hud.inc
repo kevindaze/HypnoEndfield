@@ -79,6 +79,7 @@ enum HudCmd {
  CmdRemoveSpawned,
  CmdNpcLock,
  CmdNpcBodyToggle,
+ CmdNpcSkinCycle,
  CmdPickPosition,
  CmdPickTarget,
  CmdClosePicker,
@@ -605,10 +606,13 @@ void RenderLeft(int originX, int originY, int clientH) {
               (snapshot.hypnoLockedIsNpc && snapshot.npcStripStage == 2), 11.5f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 30.f, snapshot.hypnoFreeUnlock ? L"● 自由解鎖" : L"○ 自由解鎖", CmdToggleFreeUnlock, 0, false, snapshot.hypnoFreeUnlock, false, 11.5f, false, 6.f);
    cy += 36.f;
-   DrawButton(g, sf, 14.f, cy, half, 26.f, L"弱點：" + std::wstring(
-    snapshot.hypnoWeakPoint == 0 ? L"後頸" : snapshot.hypnoWeakPoint == 1 ? L"大腿" :
-    snapshot.hypnoWeakPoint == 2 ? L"臀部" : snapshot.hypnoWeakPoint == 3 ? L"胸部" : L"耳朵"),
-    CmdSetWeakPoint, 0, false, false, false, 11.f, false, 6.f);
+   DrawButton(g, sf, 14.f, cy, half, 26.f,
+              snapshot.hypnoLockedIsNpc ? Wide(snapshot.npcSkinLabel) :
+              (L"弱點：" + std::wstring(
+               snapshot.hypnoWeakPoint == 0 ? L"後頸" : snapshot.hypnoWeakPoint == 1 ? L"大腿" :
+               snapshot.hypnoWeakPoint == 2 ? L"臀部" : snapshot.hypnoWeakPoint == 3 ? L"胸部" : L"耳朵")),
+              snapshot.hypnoLockedIsNpc ? CmdNpcSkinCycle : CmdSetWeakPoint,
+              0, false, snapshot.hypnoLockedIsNpc && snapshot.npcSkinPreset > 0, false, 11.f, false, 6.f);
    DrawButton(g, sf, 14.f + half + 8.f, cy, half, 26.f, snapshot.breastEnabled ? L"● 胸晃:開" : L"○ 胸晃:關", CmdToggleBreast, 0, false, snapshot.breastEnabled, false, 11.f, false, 6.f);
    cy += 30.f;
    DrawStr(g, StatusLineText(), 14.f, cy, float(w - 28), 20.f, 10.5f, kTextDim);
@@ -678,18 +682,23 @@ void RenderLeft(int originX, int originY, int clientH) {
 
   // Signature bottom cream/gold clothing bar (h_1.png!)
   if (snapshot.hypnoLockedIsNpc) {
+   const float skinW = 86.f;
+   const float rem = btnSpan - skinW - 6.f;
    if (snapshot.npcStripStage > 0) {
-    const float cLeft = btnSpan * 0.62f;
+    const float cLeft = rem * 0.60f;
     DrawButton(g, sf, 14.f, cy, cLeft, 32.f,
-               snapshot.npcStripStage == 1 ? L"脫去內衣（2/2 全裸素體）" : L"一鍵穿回全部 (2/2)",
-               CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
-    DrawButton(g, sf, 14.f + cLeft + 6.f, cy, btnSpan - cLeft - 6.f, 32.f,
-               L"穿回一件", CmdClothRestoreLast, 0, false, false, false, 11.5f);
+               snapshot.npcStripStage == 1 ? L"脫內衣(2/2全裸)" : L"一鍵穿回全部",
+               CmdClothToggleOrRestore, 0, false, false, true, 11.f);
+    DrawButton(g, sf, 14.f + cLeft + 4.f, cy, rem - cLeft - 4.f, 32.f,
+               L"穿回一件", CmdClothRestoreLast, 0, false, false, false, 11.f);
    } else {
-    DrawButton(g, sf, 14.f, cy, btnSpan, 32.f,
-               L"脫去外套（1/2 · 保留內衣素體）",
-               CmdClothToggleOrRestore, 0, false, false, true, 11.5f);
+    DrawButton(g, sf, 14.f, cy, rem, 32.f,
+               L"脫外套 (1/2 內衣素體)",
+               CmdClothToggleOrRestore, 0, false, false, true, 11.f);
    }
+   DrawButton(g, sf, 14.f + rem + 6.f, cy, skinW, 32.f,
+              Wide(snapshot.npcSkinLabel), CmdNpcSkinCycle, 0, false,
+              snapshot.npcSkinPreset > 0, false, 10.5f, false, 6.f);
   } else if (snapshot.clothPullStrippedCount > 0) {
    const float cLeft = btnSpan * 0.62f;
    DrawButton(g, sf, 14.f, cy, cLeft, 32.f,
@@ -1298,6 +1307,7 @@ void DispatchHit(HWND hwnd, const Hit& hit) {
   case CmdRemoveSpawned: ClosePicker(); execute({Action::RemoveSpawnedCharacter}); break;
   case CmdNpcLock: execute({Action::NpcLock}); break;
   case CmdNpcBodyToggle: execute({Action::NpcBodyToggle}); break;
+  case CmdNpcSkinCycle: execute({Action::NpcSkinCycle}); break;
   case CmdLanguageMenu: ChooseLanguage(hwnd); break;
   case CmdToggleFp: execute({Action::FirstPersonToggle}); break;
   case CmdToggleHead: execute({Action::ControlledVisibility, -1}); break;

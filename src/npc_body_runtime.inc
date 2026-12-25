@@ -58,10 +58,46 @@ struct NpcBodyState {
  };
  std::vector<DetachedHeadPart> headParts;
  std::string autoAlignLogSig;
+ int skinPreset = 0; // 0=自動, 1=白皙, 2=自然, 3=冷白, 4=暖麥, 5=深褐
+ bool autoSkinValid = false;
+ float autoSkinLin[3]{0.7379f, 0.5647f, 0.4564f};
+ std::string autoSkinSource;
  std::string status = "尚未鎖定路人 NPC";
  bool castPending = false;
  int castWeakPoint = 0;
 } npcBody;
+
+inline std::string NpcSkinPresetLabel() {
+ static const char* kLabels[]{
+  "膚色:自動", "膚色:白皙", "膚色:自然", "膚色:冷白", "膚色:暖麥", "膚色:深褐"
+ };
+ const int idx = std::clamp(npcBody.skinPreset, 0, 5);
+ if (idx == 0) {
+  return npcBody.autoSkinValid ? "膚色:自動✓" : "膚色:自動";
+ }
+ return kLabels[idx];
+}
+
+inline void ResolveNpcSkinLinearRgb(float outRgb[3]) {
+ static const float kPresets[6][3]{
+  {0.7379f, 0.5647f, 0.4564f}, // 0 fallback: Perlica natural
+  {0.8350f, 0.7150f, 0.6400f}, // 1 白皙 (Porcelain ivory-pink)
+  {0.7379f, 0.5647f, 0.4564f}, // 2 自然 (Perlica1.1 native)
+  {0.7700f, 0.7100f, 0.6800f}, // 3 冷白 (Cool pale)
+  {0.5800f, 0.4100f, 0.3100f}, // 4 暖麥 (Healthy wheat tan)
+  {0.3600f, 0.2300f, 0.1600f}, // 5 深褐 (Deep warm brown)
+ };
+ if (npcBody.skinPreset == 0 && npcBody.autoSkinValid) {
+  outRgb[0] = npcBody.autoSkinLin[0];
+  outRgb[1] = npcBody.autoSkinLin[1];
+  outRgb[2] = npcBody.autoSkinLin[2];
+  return;
+ }
+ const int idx = std::clamp(npcBody.skinPreset, 0, 5);
+ outRgb[0] = kPresets[idx][0];
+ outRgb[1] = kPresets[idx][1];
+ outRgb[2] = kPresets[idx][2];
+}
 
 struct NearbyFemaleNpcEntry {
  std::string key, name, rawName;
@@ -172,6 +208,82 @@ inline bool IsHeadPartName(const std::string& lower) {
 }
 } // namespace NpcMat
 
+// Samples the NPC's native Endfield face/body diffuse texture on GPU before hiding body_*
+// so fair/cool/warm/wheat/dark NPCs automatically match their own head skin tone!
+inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const std::vector<void*>& bodyHide) {
+ npcBody.autoSkinValid = false;
+ npcBody.autoSkinSource.clear();
+ if (!runtime || !runtime->string_new || !methods[MatGetTexId].resolved.method_info ||
+     !methods[MaterialHasProperty].resolved.method_info ||
+     !methods[ShaderPropertyToId].resolved.method_info || !methods[TexGetNativePtr].resolved.method_info) {
+  return false;
+ }
+ static const char* kTexProps[]{"_MainTex", "_BaseMap", "_DiffuseMap", "_AlbedoMap", "_BaseTex", "_FaceTex", "_SkinTex"};
+ std::vector<int> propIds;
+ propIds.reserve(7);
+ for (const char* pn : kTexProps) {
+  int pid = 0;
+  void* sObj = runtime->string_new(runtime->context, pn);
+  if (!sObj) continue;
+  void* args[]{sObj};
+  if (Value(ShaderPropertyToId, nullptr, pid, args) && pid != 0) propIds.push_back(pid);
+ }
+ if (propIds.empty()) return false;
+
+ // Prefer body_* (pure skin) then head/face_* (avoid hair/hs/eye/tail/wing!)
+ auto trySmrList = [&](const std::vector<void*>& list, bool requireFaceOrHead) -> bool {
+  for (void* smr : list) {
+   if (!Living(smr)) continue;
+   const std::string ln = NpcMat::Lower(ObjectName(smr));
+   if (requireFaceOrHead) {
+    if (ln.find("hair") != std::string::npos || ln.find("_hs_") != std::string::npos ||
+        ln.find("eye") != std::string::npos || ln.find("brow") != std::string::npos ||
+        ln.find("lash") != std::string::npos || ln.find("tail") != std::string::npos ||
+        ln.find("wing") != std::string::npos) continue;
+    if (ln.find("face") == std::string::npos && ln.find("head") == std::string::npos) continue;
+   } else {
+    if (ln.find("cloth") != std::string::npos || ln.find("coat") != std::string::npos ||
+        ln.find("skirt") != std::string::npos || ln.find("dress") != std::string::npos) continue;
+   }
+   void* mats = Call(RendererSharedMaterials, smr);
+   int mc = 0, dim = 0; void* lenArgs[]{&dim};
+   if (!mats || !Value(Length, mats, mc, lenArgs) || mc <= 0) continue;
+   for (int mi = 0; mi < mc && mi < 4; ++mi) {
+    void* mArgs[]{&mi};
+    void* mat = Call(Item, mats, mArgs);
+    if (!Living(mat)) continue;
+    for (int pid : propIds) {
+     bool has = false;
+     void* pArgs[]{&pid};
+     if (!Value(MaterialHasProperty, mat, has, pArgs) || !has) continue;
+     void* tex = Call(MatGetTexId, mat, pArgs);
+     if (!Living(tex)) continue;
+     void* nativePtr = nullptr;
+     if (!Value(TexGetNativePtr, tex, nativePtr) || !nativePtr) continue;
+     float rgb[3]{};
+     if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb)) {
+      npcBody.autoSkinLin[0] = rgb[0];
+      npcBody.autoSkinLin[1] = rgb[1];
+      npcBody.autoSkinLin[2] = rgb[2];
+      npcBody.autoSkinValid = true;
+      npcBody.autoSkinSource = ObjectName(smr);
+      Log("[NpcSkin] Auto-matched '" + npcBody.npcName + "' from '" + npcBody.autoSkinSource +
+          "' lin=(" + std::to_string(rgb[0]).substr(0, 5) + "," +
+          std::to_string(rgb[1]).substr(0, 5) + "," +
+          std::to_string(rgb[2]).substr(0, 5) + ")");
+      return true;
+     }
+    }
+   }
+  }
+  return false;
+ };
+ if (trySmrList(bodyHide, false)) return true;
+ if (trySmrList(headKeep, true)) return true;
+ Log("[NpcSkin] Auto-sample unavailable for '" + npcBody.npcName + "', using Perlica natural baseline");
+ return false;
+}
+
 bool IsNpcBodyRenderActive() { return npcBody.active && npcBody.enabled && npcBody.assetLoaded; }
 
 bool EnsureNpcBodyAssetLoaded() {
@@ -179,25 +291,29 @@ bool EnsureNpcBodyAssetLoaded() {
  if (npcBody.assetTried) return false;
  npcBody.assetTried = true;
  std::vector<std::filesystem::path> candidates;
- if (!moduleFolder.empty()) {
-  candidates.push_back((moduleFolder / "../../npc_body/hw_body_female.hwb").lexically_normal());
- }
- if (const auto settings = PanelSettingsPath(); !settings.empty()) {
-  candidates.push_back(settings.parent_path() / "npc_body" / "hw_body_female.hwb");
- }
- std::string err;
- for (const auto& p : candidates) {
-  if (EaiNpcBody::LoadHwbFile(p, npcBody.asset, err)) {
-   npcBody.assetLoaded = true;
-   EaiLiquidD3D::SetNpcBodyAsset(&npcBody.asset);
-   Log("[NpcBody] Loaded asset: " + p.string() +
-       " verts=" + std::to_string(npcBody.asset.header.vertexCount) +
-       " tris=" + std::to_string(npcBody.asset.header.indexCount / 3) +
-       " bones=" + std::to_string(npcBody.asset.header.boneCount));
-   return true;
+  if (!moduleFolder.empty()) {
+   candidates.push_back((moduleFolder / "../../npc_body/perlica_body_female.hwb").lexically_normal());
+   candidates.push_back((moduleFolder / "../../npc_body/hw_body_female.hwb").lexically_normal());
   }
- }
- npcBody.status = "找不到素體檔案 hw_body_female.hwb";
+  if (const auto settings = PanelSettingsPath(); !settings.empty()) {
+   candidates.push_back(settings.parent_path() / "npc_body" / "perlica_body_female.hwb");
+   candidates.push_back(settings.parent_path() / "npc_body" / "hw_body_female.hwb");
+  }
+  std::string err;
+  for (const auto& p : candidates) {
+   if (EaiNpcBody::LoadHwbFile(p, npcBody.asset, err)) {
+    npcBody.assetLoaded = true;
+    EaiLiquidD3D::SetNpcBodyAsset(&npcBody.asset);
+    Log("[NpcBody] Loaded asset: " + p.string() +
+        " fmt=" + (npcBody.asset.isV2 ? "HWB2(Perlica/BC7)" : "HWB1(Kikyo/BC1)") +
+        " verts=" + std::to_string(npcBody.asset.header.vertexCount) +
+        " tris=" + std::to_string(npcBody.asset.header.indexCount / 3) +
+        " bones=" + std::to_string(npcBody.asset.header.boneCount) +
+        " armDrop=" + std::to_string(npcBody.asset.armRestDropDeg).substr(0, 5));
+    return true;
+   }
+  }
+  npcBody.status = "找不到素體檔案 perlica_body_female.hwb";
  Log("[NpcBody] Asset load failed: " + err);
  return false;
 }
@@ -262,6 +378,8 @@ void ClearNpcBodyBinding(bool keepEnabled = true) {
  npcBody.headParts.clear();
  npcBody.headTrackTr = nullptr;
  npcBody.headBaseSaved = false;
+ npcBody.autoSkinValid = false;
+ npcBody.autoSkinSource.clear();
  RestoreNpcBodyRenderers();
  EaiLiquidD3D::ClearNpcBodyFrame();
  npcBody.pins.reset();
@@ -527,6 +645,8 @@ bool BindNpcBodyGo(void* go) {
  }
 
  if (!npcBody.headMerged) {
+  // Automatically sample native Endfield skin color BEFORE hiding body_* renderers!
+  DetectNpcNativeSkinTone(headKeep, bodyHide);
   // Classify outer clothes vs native base body for piece-by-piece HypnoWorker stripping!
   for (void* smr : bodyHide) {
    const std::string ln = NpcMat::Lower(ObjectName(smr));
@@ -1032,14 +1152,13 @@ void EvaluateNpcFkProcedural(float dt, float scale,
  local[2] = NpcFk::EulerDeg(breath * 1.6f, walking ? sw * 3.0f * amp : 0.f, 0.f);
  local[4] = NpcFk::EulerDeg(-breath * 1.2f, 0.f, 0.f);
 
- // Drop T-pose arms down naturally to sides:
- //   In RH quaternion algebra: (-1,0,0) rotated by +72 deg around +Z -> (-0.31, -0.95, 0) DOWN!
- //                             (+1,0,0) rotated by -72 deg around +Z -> (+0.31, -0.95, 0) DOWN!
+ // Drop arms down naturally to sides relative to rest pose (HWB1 Kikyo = T-pose 0 deg, HWB2 Perlica = A-pose ~50.5 deg!):
+ const float armDrop = std::max(0.f, 74.f - npcBody.asset.armRestDropDeg);
  local[5] = NpcFk::EulerDeg(0.f, 0.f, 4.f + breath * 1.0f);
- local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, 72.f);
+ local[6] = NpcFk::EulerDeg(walking ? sw * 18.f * amp : 2.f, 0.f, armDrop);
  local[7] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, -sw) * 14.f * amp) : -10.f, 0.f, 0.f);
  local[9] = NpcFk::EulerDeg(0.f, 0.f, -4.f - breath * 1.0f);
- local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, -72.f);
+ local[10] = NpcFk::EulerDeg(walking ? -sw * 18.f * amp : 2.f, 0.f, -armDrop);
  local[11] = NpcFk::EulerDeg(walking ? -(8.f + std::max(0.f, sw) * 14.f * amp) : -10.f, 0.f, 0.f);
 
  // Legs: natural straight stance when idle, full thigh/calf stride when walking!
@@ -1352,7 +1471,12 @@ void UpdateNpcMaleH(float dt, float syncTime,
   //      bone/orifice position inside anchorNpcPos/anchorNpcRot at the exact same syncTime.
   //   3. Shift maleRoot by (liveNpcOrifice - refNpcOrifice) so penis meets vulva/chest/mouth automatically!
   int orificeBone = 0; // Bip001_Pelvis (vaginal / anal / sumata)
-  PoseMath::Vector3 orificeLocal{0.f, -0.1366f, -0.0104f}; // exact measured HWB1 vulva centroid delta from Pelvis
+  // Exact measured orifice offset from bone pivot stored directly in HWB2/HWB1 asset!
+  PoseMath::Vector3 orificeLocal{
+   npcBody.asset.vulvaPos[0],
+   npcBody.asset.vulvaPos[1] - npcBody.asset.pelvisY,
+   npcBody.asset.vulvaPos[2] - npcBody.asset.bones[0].restPos[2]
+  };
   const char* orificeMode = "vulva";
   if (hypnoPendingNpcPosKey == "fella" || hypnoPendingNpcPosKey == "irruma") {
    orificeBone = 4; // Bip001_Head (oral)
@@ -1360,7 +1484,11 @@ void UpdateNpcMaleH(float dt, float syncTime,
    orificeMode = "mouth";
   } else if (hypnoPendingNpcPosKey == "paizuri") {
    orificeBone = 2; // Bip001_Spine2 (cleavage)
-   orificeLocal = {0.f, 0.0286f, 0.0716f};
+   orificeLocal = {
+    npcBody.asset.cleavagePos[0],
+    npcBody.asset.cleavagePos[1] - npcBody.asset.spine2Y,
+    npcBody.asset.cleavagePos[2] - npcBody.asset.bones[2].restPos[2]
+   };
    orificeMode = "cleavage";
   }
 
@@ -1553,6 +1681,13 @@ void PumpNpcBody(float dt) {
  frame.active = true;
  frame.boneCount = uint32_t(npcBody.asset.bones.size());
  frame.underwearMask = (npcBody.stripStage == 1 && !npcBody.hSceneActive) ? 1.f : 0.f;
+ frame.bodyMode = npcBody.asset.isV2 ? 1.f : 0.f;
+ frame.skinBase[0] = npcBody.asset.baseSkinLin[0];
+ frame.skinBase[1] = npcBody.asset.baseSkinLin[1];
+ frame.skinBase[2] = npcBody.asset.baseSkinLin[2];
+ if (npcBody.asset.isV2) {
+  ResolveNpcSkinLinearRgb(frame.skinTint);
+ }
 
  if (npcBody.useFk) {
   ReferenceMatrix rootWorld{};

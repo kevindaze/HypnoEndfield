@@ -91,6 +91,7 @@ inline void ClearNpcBodyAsset() {}
 inline void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame&, const CameraSnapshot&, const PoseMath::Vector3&) {}
 inline void ClearNpcBodyFrame() {}
 inline EaiNpcBody::NpcBodyStats GetNpcBodyStats() { return {}; }
+inline bool SampleNativeTextureSkinColor(void*, float[3]) { return false; }
 #else
 bool Initialize(const BE_ThirdPartyHostV1* host, const char* moduleId);
 void Shutdown();
@@ -129,6 +130,8 @@ void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame& frame,
                          const PoseMath::Vector3& lightDir);
 void ClearNpcBodyFrame();
 EaiNpcBody::NpcBodyStats GetNpcBodyStats();
+// Samples a native Unity Texture2D/SRV (GetNativeTexturePtr) on GPU to estimate median NPC skin linear RGB.
+bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3]);
 #endif
 
 } // namespace EaiLiquidD3D

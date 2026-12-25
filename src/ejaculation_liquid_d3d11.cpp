@@ -4,6 +4,7 @@
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -132,7 +133,8 @@ struct alignas(16) NpcBodyCBData {
  float viewProj[16]{};
  float camPos[4]{};
  float lightDir[4]{}; // xyz = normalized key light dir, w = hdrBoost
- float skinTint[4]{}; // rgb = tint, w = rimStrength
+ float skinTint[4]{}; // HWB1: tint rgb; HWB2: target linear NPC skin RGB; w = rimStrength
+ float skinBase[4]{}; // HWB2: source neutral Perlica linear skin RGB; w = 1.0 (HWB2) / 0.0 (HWB1)
  float bones[EaiNpcBody::kMaxBones * 16]{};
 };
 
@@ -142,6 +144,7 @@ cbuffer NpcBodyCB : register(b0) {
  float4 gCamPos;
  float4 gLightDir;
  float4 gSkinTint;
+ float4 gSkinBase;
  column_major float4x4 gBones[24];
 };
 
@@ -185,6 +188,7 @@ cbuffer NpcBodyCB : register(b0) {
  float4 gCamPos; // w = underwearMask (1.0 = Stage 1 bra+panties, 0.0 = Stage 2 nude)
  float4 gLightDir;
  float4 gSkinTint;
+ float4 gSkinBase; // w > 0.5 = HWB2 Perlica1.1 body with per-NPC melanin-aware skin adaptation
  column_major float4x4 gBones[24];
 };
 Texture2D gSkinTex : register(t0);
@@ -199,46 +203,76 @@ struct VSOut {
 };
 
 float4 PSMain(VSOut i) : SV_TARGET {
- float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
- // Palette calibrated directly against MODS/Perlica1.1/preview.jpg in Valley IV lighting:
- //   Perlica CHEST_LIT: sRGB(227,212,199) -> lin(0.774,0.666,0.580)  g/r=0.860 b/r=0.749
- //   Perlica BELLY_LIT: sRGB(215,197,183) -> lin(0.687,0.567,0.482)  g/r=0.825 b/r=0.702
- //   Perlica FACE_LIT:  sRGB(226,203,195) -> lin(0.767,0.605,0.554)  g/r=0.790 b/r=0.723
- // Measured Kikyo raw linear: normal skin g/r=0.43..0.56, nipple=0.36, vulva=0.29
- float gr = raw.g / max(raw.r, 0.001);
- float roseMask = smoothstep(0.405, 0.300, gr);
- float neckFix = 1.0 + 0.12 * saturate((i.localPos.y - 1.03) / 0.10);
- // Multiplicative transfer from Kikyo (0.77, 0.40, 0.28) -> Perlica1.1 creamy-ivory (0.77, 0.65, 0.57)
- float3 matched = float3(
-  raw.r * (0.94 + 0.06 * neckFix),
-  raw.g * (0.65 / 0.40) * neckFix,
-  raw.b * (0.57 / 0.28) * neckFix
- );
- // Soft highlight shoulder prevents blowing out white under bright Endfield sunlight
- matched = matched / (1.0 + 0.14 * matched);
- float lum = dot(matched, float3(0.299, 0.587, 0.114));
- float3 efSkin = lerp(matched, float3(lum * 1.05 + 0.015, lum * 0.99 + 0.012, lum * 0.93 + 0.010), 0.35);
- // Soft Perlica1.1 dusty-rose nipples & vulva (natural, NOT neon orange or magenta!)
- float3 albedo = lerp(efSkin, float3(0.66, 0.34, 0.32), roseMask * 0.72);
+ float3 albedo;
+ if (gSkinBase.w > 0.5) {
+  // === HWB2: Perlica1.1 universal female nude body (lossless 2K BC7_UNORM_SRGB, tattoo-free) ===
+  float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb;
+  float3 baseLin = max(gSkinBase.rgb, float3(0.05, 0.05, 0.05));
+  float3 targetLin = clamp(gSkinTint.rgb, float3(0.06, 0.04, 0.03), float3(0.95, 0.90, 0.88));
+  float baseGR = baseLin.g / max(baseLin.r, 0.001);
+  float gr = raw.g / max(raw.r, 0.001);
+  // Intimate blush mask relative to Perlica's neutral skin g/r (isolates nipples, areola, vulva, inner folds)
+  float blush = smoothstep(baseGR - 0.05, baseGR - 0.30, gr);
+  // Multiplicative color transfer matches ANY Valley IV NPC (fair / ivory / cool / olive / wheat / deep brown)
+  float3 ratio = targetLin / baseLin;
+  float3 skinCol = raw * ratio;
+  skinCol = skinCol / (1.0 + 0.10 * skinCol);
+  // Melanin-aware intimate pigment: fair -> soft rosy-pink, tan -> terracotta-rose, dark -> cocoa-berry
+  float3 intimateCol = targetLin * float3(0.78, 0.36, 0.34);
+  albedo = lerp(skinCol, intimateCol, blush * 0.55);
 
- // Stage 1 piece-by-piece stripping: fitted Endfield off-white sports bra & panties in rest-pose space
- // (moves cleanly with every bone animation so outer-cloth strip NEVER leaves an invisible torso!)
- if (gCamPos.w > 0.5) {
-  float lx = i.localPos.x;
-  float ly = i.localPos.y;
-  float lz = i.localPos.z;
-  float ax = abs(lx);
-  bool inBra = ((ly >= 0.882 && ly <= 0.960) ||
-                (lz > 0.005 && ly >= 0.882 && ly <= 1.018 && ax <= 0.125) ||
-                (ly >= 0.945 && ly <= 1.088 && ax >= 0.044 && ax <= 0.066));
-  bool braTrim = inBra && (ly <= 0.896);
-  float tHip = saturate(ax / 0.135);
-  float pBot = (lz >= 0.0) ? (0.555 + 0.115 * tHip) : (0.555 + 0.095 * tHip);
-  float pTop = 0.725 - ((lz >= 0.0) ? (0.025 * (1.0 - tHip)) : 0.0);
-  bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.19);
-  bool pantyTrim = inPanty && (ly >= pTop - 0.015);
-  if (inBra || inPanty) {
-   albedo = (braTrim || pantyTrim) ? float3(0.16, 0.16, 0.20) : float3(0.80, 0.81, 0.85);
+  // Stage 1 fitted Endfield sports bra & panties in Perlica A-pose rest space (tight ax<=0.145 so arms stay clean!)
+  if (gCamPos.w > 0.5) {
+   float lx = i.localPos.x;
+   float ly = i.localPos.y;
+   float lz = i.localPos.z;
+   float ax = abs(lx);
+   bool inBra = ((ly >= 1.190 && ly <= 1.275 && ax <= 0.148) ||
+                 (lz > 0.005 && ly >= 1.190 && ly <= 1.330 && ax <= 0.145) ||
+                 (ly >= 1.255 && ly <= 1.375 && ax >= 0.048 && ax <= 0.072));
+   bool braTrim = inBra && (ly <= 1.206);
+   float tHip = saturate(ax / 0.145);
+   float pBot = (lz >= 0.0) ? (0.875 + 0.105 * tHip) : (0.875 + 0.088 * tHip);
+   float pTop = 1.035 - ((lz >= 0.0) ? (0.024 * (1.0 - tHip)) : 0.0);
+   bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.19);
+   bool pantyTrim = inPanty && (ly >= pTop - 0.015);
+   if (inBra || inPanty) {
+    albedo = (braTrim || pantyTrim) ? float3(0.14, 0.14, 0.18) : float3(0.80, 0.81, 0.85);
+   }
+  }
+ } else {
+  // === HWB1 fallback: Kikyo legacy body ===
+  float3 raw = gSkinTex.Sample(gSkinSamp, i.uv).rgb * gSkinTint.rgb;
+  float gr = raw.g / max(raw.r, 0.001);
+  float roseMask = smoothstep(0.405, 0.300, gr);
+  float neckFix = 1.0 + 0.12 * saturate((i.localPos.y - 1.03) / 0.10);
+  float3 matched = float3(
+   raw.r * (0.94 + 0.06 * neckFix),
+   raw.g * (0.65 / 0.40) * neckFix,
+   raw.b * (0.57 / 0.28) * neckFix
+  );
+  matched = matched / (1.0 + 0.14 * matched);
+  float lum = dot(matched, float3(0.299, 0.587, 0.114));
+  float3 efSkin = lerp(matched, float3(lum * 1.05 + 0.015, lum * 0.99 + 0.012, lum * 0.93 + 0.010), 0.35);
+  albedo = lerp(efSkin, float3(0.66, 0.34, 0.32), roseMask * 0.72);
+
+  if (gCamPos.w > 0.5) {
+   float lx = i.localPos.x;
+   float ly = i.localPos.y;
+   float lz = i.localPos.z;
+   float ax = abs(lx);
+   bool inBra = ((ly >= 0.882 && ly <= 0.960) ||
+                 (lz > 0.005 && ly >= 0.882 && ly <= 1.018 && ax <= 0.125) ||
+                 (ly >= 0.945 && ly <= 1.088 && ax >= 0.044 && ax <= 0.066));
+   bool braTrim = inBra && (ly <= 0.896);
+   float tHip = saturate(ax / 0.135);
+   float pBot = (lz >= 0.0) ? (0.555 + 0.115 * tHip) : (0.555 + 0.095 * tHip);
+   float pTop = 0.725 - ((lz >= 0.0) ? (0.025 * (1.0 - tHip)) : 0.0);
+   bool inPanty = (ly >= pBot && ly <= pTop && ax <= 0.19);
+   bool pantyTrim = inPanty && (ly >= pTop - 0.015);
+   if (inBra || inPanty) {
+    albedo = (braTrim || pantyTrim) ? float3(0.16, 0.16, 0.20) : float3(0.80, 0.81, 0.85);
+   }
   }
  }
 
@@ -286,6 +320,7 @@ struct NpcBodyGpuResources {
  ID3D11RasterizerState* rsNoCull = nullptr;
  uint32_t indexCount = 0;
  uint32_t vertCount = 0;
+ DXGI_FORMAT indexFmt = DXGI_FORMAT_R16_UINT;
  uint64_t uploadedAssetGen = 0;
  bool initFailed = false;
 
@@ -579,21 +614,24 @@ bool EnsureNpcBodyGpu(ID3D11Device* dev) {
   vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
   D3D11_SUBRESOURCE_DATA vinit{a.vertices.data(), 0, 0};
   D3D11_BUFFER_DESC ibd{};
-  ibd.ByteWidth = UINT(a.indices.size() * sizeof(uint16_t));
+  const bool useIdx32 = a.isV2;
+  ibd.ByteWidth = UINT(useIdx32 ? (a.indices32.size() * sizeof(uint32_t)) : (a.indices.size() * sizeof(uint16_t)));
   ibd.Usage = D3D11_USAGE_IMMUTABLE;
   ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-  D3D11_SUBRESOURCE_DATA iinit{a.indices.data(), 0, 0};
+  D3D11_SUBRESOURCE_DATA iinit{useIdx32 ? static_cast<const void*>(a.indices32.data()) : static_cast<const void*>(a.indices.data()), 0, 0};
   bool ok = SUCCEEDED(dev->CreateBuffer(&vbd, &vinit, &g.npcBodyGpu.vb)) &&
             SUCCEEDED(dev->CreateBuffer(&ibd, &iinit, &g.npcBodyGpu.ib));
   if (ok) {
-   // Upload BC1/DXT1 texture with full mip chain matching bytes in HwbAsset
+   // Upload BC7_UNORM_SRGB (HWB2 Perlica1.1, 16B/block) or BC1_UNORM_SRGB (HWB1 Kikyo, 8B/block)
+   const bool isBc7 = (a.header.texFormat == EaiNpcBody::kTexFmtBC7Srgb);
+   const uint32_t blockBytes = isBc7 ? 16u : 8u;
    std::vector<D3D11_SUBRESOURCE_DATA> mips;
    size_t offset = 0;
    uint32_t mw = a.header.texWidth, mh = a.header.texHeight;
    while (mw >= 1 && mh >= 1) {
     const uint32_t bw = (mw + 3u) / 4u;
     const uint32_t bh = (mh + 3u) / 4u;
-    const uint32_t pitch = bw * 8u;
+    const uint32_t pitch = bw * blockBytes;
     const uint32_t sz = pitch * bh;
     if (offset + sz > a.texBytes.size()) break;
     D3D11_SUBRESOURCE_DATA sd{};
@@ -610,7 +648,7 @@ bool EnsureNpcBodyGpu(ID3D11Device* dev) {
    td.Height = a.header.texHeight;
    td.MipLevels = UINT(mips.size());
    td.ArraySize = 1;
-   td.Format = DXGI_FORMAT_BC1_UNORM_SRGB;
+   td.Format = isBc7 ? DXGI_FORMAT_BC7_UNORM_SRGB : DXGI_FORMAT_BC1_UNORM_SRGB;
    td.SampleDesc.Count = 1;
    td.Usage = D3D11_USAGE_IMMUTABLE;
    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -620,7 +658,8 @@ bool EnsureNpcBodyGpu(ID3D11Device* dev) {
   }
   if (!ok) { g.npcBodyGpu.ReleaseGeometry(); return false; }
   g.npcBodyGpu.vertCount = UINT(a.vertices.size());
-  g.npcBodyGpu.indexCount = UINT(a.indices.size());
+  g.npcBodyGpu.indexCount = UINT(useIdx32 ? a.indices32.size() : a.indices.size());
+  g.npcBodyGpu.indexFmt = useIdx32 ? DXGI_FORMAT_R32_UINT : DXGI_FORMAT_R16_UINT;
   g.npcBodyGpu.uploadedAssetGen = gen;
  }
  return g.npcBodyGpu.vb && g.npcBodyGpu.ib && g.npcBodyGpu.srv && g.npcBodyGpu.indexCount >= 3;
@@ -677,6 +716,7 @@ void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
      cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = frame.underwearMask;
      cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.0f : 0.72f;
      cb->skinTint[0] = frame.skinTint[0]; cb->skinTint[1] = frame.skinTint[1]; cb->skinTint[2] = frame.skinTint[2]; cb->skinTint[3] = frame.rimStrength;
+     cb->skinBase[0] = frame.skinBase[0]; cb->skinBase[1] = frame.skinBase[1]; cb->skinBase[2] = frame.skinBase[2]; cb->skinBase[3] = frame.bodyMode;
      std::memcpy(cb->bones, frame.skinMatrices.data(), sizeof(cb->bones));
      ctx->Unmap(g.npcBodyGpu.cb, 0);
 
@@ -685,7 +725,7 @@ void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
      ctx->IASetInputLayout(g.npcBodyGpu.il);
      ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
      ctx->IASetVertexBuffers(0, 1, &g.npcBodyGpu.vb, &stride, &offset);
-     ctx->IASetIndexBuffer(g.npcBodyGpu.ib, DXGI_FORMAT_R16_UINT, 0);
+     ctx->IASetIndexBuffer(g.npcBodyGpu.ib, g.npcBodyGpu.indexFmt, 0);
      ctx->VSSetShader(g.npcBodyGpu.vs, nullptr, 0);
      ctx->PSSetShader(g.npcBodyGpu.ps, nullptr, 0);
      ctx->GSSetShader(nullptr, nullptr, 0); ctx->HSSetShader(nullptr, nullptr, 0); ctx->DSSetShader(nullptr, nullptr, 0);
@@ -1583,6 +1623,167 @@ EaiNpcBody::NpcBodyStats GetNpcBodyStats() {
  st.lastVerts = g.npcBodyLastVerts.load(std::memory_order_relaxed);
  st.lastIndices = g.npcBodyLastIndices.load(std::memory_order_relaxed);
  return st;
+}
+
+bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3]) {
+ if (!nativeTexPtr || !outLinRgb) return false;
+ __try {
+  auto* unk = static_cast<IUnknown*>(nativeTexPtr);
+  ID3D11Texture2D* tex2d = nullptr;
+  ID3D11ShaderResourceView* srv = nullptr;
+  bool ownsSrv = false;
+  if (SUCCEEDED(unk->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&tex2d))) && tex2d) {
+   ID3D11Device* dev = nullptr;
+   tex2d->GetDevice(&dev);
+   if (dev) {
+    D3D11_TEXTURE2D_DESC td{};
+    tex2d->GetDesc(&td);
+    if ((td.BindFlags & D3D11_BIND_SHADER_RESOURCE) && td.Width >= 8 && td.Height >= 8) {
+     if (SUCCEEDED(dev->CreateShaderResourceView(tex2d, nullptr, &srv)) && srv) ownsSrv = true;
+    }
+    dev->Release();
+   }
+   tex2d->Release();
+  } else if (SUCCEEDED(unk->QueryInterface(__uuidof(ID3D11ShaderResourceView), reinterpret_cast<void**>(&srv))) && srv) {
+   ownsSrv = true;
+  }
+  if (!srv) return false;
+
+  ID3D11Device* dev = nullptr;
+  srv->GetDevice(&dev);
+  if (!dev) { if (ownsSrv) srv->Release(); return false; }
+  ID3D11DeviceContext* ctx = nullptr;
+  dev->GetImmediateContext(&ctx);
+  if (!ctx) { dev->Release(); if (ownsSrv) srv->Release(); return false; }
+
+  constexpr UINT kW = 16, kH = 16;
+  static const char* kBlitVs =
+   "struct O{float4 p:SV_POSITION;float2 u:TEXCOORD0;};"
+   "O main(uint id:SV_VertexID){O o;o.u=float2((id<<1)&2,id&2);o.p=float4(o.u*float2(2,-2)+float2(-1,1),0,1);return o;}";
+  static const char* kBlitPs =
+   "Texture2D t:register(t0);SamplerState s:register(s0);"
+   "float4 main(float4 p:SV_POSITION,float2 u:TEXCOORD0):SV_TARGET{return t.SampleLevel(s,u,0);}";
+
+  auto compileFn = LoadD3DCompile();
+  if (!compileFn) { ctx->Release(); dev->Release(); if (ownsSrv) srv->Release(); return false; }
+  ID3DBlob *vsb = nullptr, *psb = nullptr;
+  if (FAILED(compileFn(kBlitVs, std::strlen(kBlitVs), "SkinVs", nullptr, nullptr, "main", "vs_5_0", 0, 0, &vsb, nullptr)) ||
+      FAILED(compileFn(kBlitPs, std::strlen(kBlitPs), "SkinPs", nullptr, nullptr, "main", "ps_5_0", 0, 0, &psb, nullptr))) {
+   if (vsb) vsb->Release(); if (psb) psb->Release();
+   ctx->Release(); dev->Release(); if (ownsSrv) srv->Release(); return false;
+  }
+  ID3D11VertexShader* vs = nullptr; ID3D11PixelShader* ps = nullptr;
+  dev->CreateVertexShader(vsb->GetBufferPointer(), vsb->GetBufferSize(), nullptr, &vs);
+  dev->CreatePixelShader(psb->GetBufferPointer(), psb->GetBufferSize(), nullptr, &ps);
+  vsb->Release(); psb->Release();
+
+  D3D11_TEXTURE2D_DESC rtd{};
+  rtd.Width = kW; rtd.Height = kH; rtd.MipLevels = 1; rtd.ArraySize = 1;
+  rtd.Format = DXGI_FORMAT_R8G8B8A8_UNORM; rtd.SampleDesc.Count = 1;
+  rtd.Usage = D3D11_USAGE_DEFAULT; rtd.BindFlags = D3D11_BIND_RENDER_TARGET;
+  ID3D11Texture2D* rt = nullptr; ID3D11RenderTargetView* rtv = nullptr; ID3D11Texture2D* stg = nullptr;
+  D3D11_TEXTURE2D_DESC sd = rtd;
+  sd.Usage = D3D11_USAGE_STAGING; sd.BindFlags = 0; sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+  D3D11_SAMPLER_DESC smd{};
+  smd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+  smd.AddressU = smd.AddressV = smd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+  ID3D11SamplerState* samp = nullptr;
+
+  bool got = false;
+  if (vs && ps &&
+      SUCCEEDED(dev->CreateTexture2D(&rtd, nullptr, &rt)) &&
+      SUCCEEDED(dev->CreateRenderTargetView(rt, nullptr, &rtv)) &&
+      SUCCEEDED(dev->CreateTexture2D(&sd, nullptr, &stg)) &&
+      SUCCEEDED(dev->CreateSamplerState(&smd, &samp))) {
+   // Save & restore full pipeline state touched by our 16x16 skin sample blit
+   ID3D11RenderTargetView* oRtv = nullptr; ID3D11DepthStencilView* oDsv = nullptr;
+   D3D11_VIEWPORT oVp{}; UINT oNumVp = 1;
+   ID3D11VertexShader* oVs = nullptr; ID3D11PixelShader* oPs = nullptr;
+   ID3D11InputLayout* oIl = nullptr; D3D11_PRIMITIVE_TOPOLOGY oTopo = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+   ID3D11ShaderResourceView* oSrv = nullptr; ID3D11SamplerState* oSamp = nullptr;
+   ID3D11BlendState* oBlend = nullptr; float oBf[4]{}; UINT oSm = 0xFFFFFFFFu;
+   ID3D11RasterizerState* oRs = nullptr;
+   ctx->OMGetRenderTargets(1, &oRtv, &oDsv);
+   ctx->RSGetViewports(&oNumVp, &oVp);
+   ctx->VSGetShader(&oVs, nullptr, nullptr); ctx->PSGetShader(&oPs, nullptr, nullptr);
+   ctx->IAGetInputLayout(&oIl); ctx->IAGetPrimitiveTopology(&oTopo);
+   ctx->PSGetShaderResources(0, 1, &oSrv); ctx->PSGetSamplers(0, 1, &oSamp);
+   ctx->OMGetBlendState(&oBlend, oBf, &oSm); ctx->RSGetState(&oRs);
+
+   D3D11_VIEWPORT vp{0.f, 0.f, float(kW), float(kH), 0.f, 1.f};
+   ctx->OMSetRenderTargets(1, &rtv, nullptr);
+   ctx->RSSetViewports(1, &vp);
+   ctx->RSSetState(nullptr);
+   ctx->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFFu);
+   ctx->IASetInputLayout(nullptr);
+   ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+   ctx->VSSetShader(vs, nullptr, 0);
+   ctx->PSSetShader(ps, nullptr, 0);
+   ctx->PSSetShaderResources(0, 1, &srv);
+   ctx->PSSetSamplers(0, 1, &samp);
+   ctx->Draw(3, 0);
+   ctx->CopyResource(stg, rt);
+
+   D3D11_MAPPED_SUBRESOURCE map{};
+   if (SUCCEEDED(ctx->Map(stg, 0, D3D11_MAP_READ, 0, &map)) && map.pData) {
+    float rs[kW * kH]{};
+    float gs[kW * kH]{};
+    float bs[kW * kH]{};
+    size_t count = 0;
+    auto toLin = [](uint8_t v) {
+     const float s = v / 255.f;
+     return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
+    };
+    for (UINT y = 0; y < kH; ++y) {
+     const auto* row = static_cast<const uint8_t*>(map.pData) + y * map.RowPitch;
+     for (UINT x = 0; x < kW; ++x) {
+      const float r = toLin(row[x * 4 + 0]);
+      const float gv = toLin(row[x * 4 + 1]);
+      const float b = toLin(row[x * 4 + 2]);
+      // Filter genuine skin-tone samples (reject hair, black outlines, sclera, clothing, pure grey)
+      const float lum = 0.299f * r + 0.587f * gv + 0.114f * b;
+      if (lum > 0.06f && lum < 0.92f && r > gv * 1.06f && gv >= b * 0.72f && r > b * 1.12f && count < (kW * kH)) {
+       rs[count] = r; gs[count] = gv; bs[count] = b; ++count;
+      }
+     }
+    }
+    ctx->Unmap(stg, 0);
+    if (count >= 10) {
+     std::sort(rs, rs + count);
+     std::sort(gs, gs + count);
+     std::sort(bs, bs + count);
+     const size_t mid = count / 2;
+     outLinRgb[0] = rs[mid];
+     outLinRgb[1] = gs[mid];
+     outLinRgb[2] = bs[mid];
+     got = true;
+    }
+   }
+
+   ctx->OMSetRenderTargets(1, &oRtv, oDsv);
+   if (oNumVp > 0) ctx->RSSetViewports(oNumVp, &oVp);
+   ctx->VSSetShader(oVs, nullptr, 0); ctx->PSSetShader(oPs, nullptr, 0);
+   ctx->IASetInputLayout(oIl); ctx->IASetPrimitiveTopology(oTopo);
+   ctx->PSSetShaderResources(0, 1, &oSrv); ctx->PSSetSamplers(0, 1, &oSamp);
+   ctx->OMSetBlendState(oBlend, oBf, oSm); ctx->RSSetState(oRs);
+   if (oRtv) oRtv->Release(); if (oDsv) oDsv->Release();
+   if (oVs) oVs->Release(); if (oPs) oPs->Release();
+   if (oIl) oIl->Release(); if (oSrv) oSrv->Release(); if (oSamp) oSamp->Release();
+   if (oBlend) oBlend->Release(); if (oRs) oRs->Release();
+  }
+  if (samp) samp->Release();
+  if (stg) stg->Release();
+  if (rtv) rtv->Release();
+  if (rt) rt->Release();
+  if (vs) vs->Release();
+  if (ps) ps->Release();
+  ctx->Release();
+  dev->Release();
+  if (ownsSrv) srv->Release();
+  return got;
+ } __except (EXCEPTION_EXECUTE_HANDLER) {
+  return false;
+ }
 }
 
 } // namespace EaiLiquidD3D
