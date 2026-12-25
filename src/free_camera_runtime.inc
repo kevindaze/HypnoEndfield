@@ -11,12 +11,13 @@ struct CameraInputHook {void* next=nullptr;void* target=nullptr;int kind=0;uint6
 std::array<CameraInputHook,64> cameraInputHooks{};size_t cameraInputHookCount=0;bool cameraInputReady=false;
 using CameraPush=void(__fastcall*)(void*,void*,void*);
 CameraPush cameraPushNext=nullptr;uint64_t cameraPushHook=0;bool cameraPushReady=false;
-bool ObserveGameCamera();void ApplyFreeCameraView();void ApplyFirstPersonCameraView(float dt=0.f);void StopFirstPersonCamera(const char* status);void ApplyVrCameraView(bool allowDualEyeRender=false);
+bool ObserveGameCamera();void ApplyFreeCameraView();void ApplyFirstPersonCameraView(float dt=0.f);void StopFirstPersonCamera(const char* status);void ApplyVrCameraView(bool allowDualEyeRender=false);void PinNpcHSceneAnchorPreRender();
 void __fastcall CameraPushDetour(void* self,void* state,void* method){
  g_cameraPushRawEntries.fetch_add(1,std::memory_order_relaxed);
  if(cameraPushNext)cameraPushNext(self,state,method);
  if(!active)return;std::lock_guard lock(gate);
  if(GetCurrentThreadId()!=unityThread)return;
+ PinNpcHSceneAnchorPreRender();
  if(freeCamera.enabled&&Call(CameraMain)==freeCamera.camera&&Living(freeCamera.transform)&&ObserveGameCamera())ApplyFreeCameraView();
  ApplyFirstPersonCameraView();
  ApplyVrCameraView();

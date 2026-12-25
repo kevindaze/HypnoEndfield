@@ -1827,6 +1827,14 @@ void PumpNpcBody(float dt) {
   SetD3DMarkerActive(true);
  }
 
+ // Also keep d3dMarker anchored to the exact locked H-scene spot (never chasing patrol drift!)
+ if (npcBody.hSceneActive && npcMaleH.anchorValid) {
+  npcPos = npcMaleH.anchorNpcPos;
+  npcPos.y += 0.9f;
+  WriteValue(SetPosition, liquidState.d3dMarkerTr, npcPos);
+  WriteValue(SetPosition, npcBody.npcRoot, npcMaleH.anchorNpcPos);
+  WriteValue(SetWorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot);
+ }
  EaiNpcBody::NpcBodyFrame frame{};
  frame.active = true;
  frame.boneCount = uint32_t(npcBody.asset.bones.size());
@@ -1841,7 +1849,21 @@ void PumpNpcBody(float dt) {
 
  if (npcBody.useFk) {
   ReferenceMatrix rootWorld{};
-  if (!Value(LocalToWorld, npcBody.npcRoot, rootWorld)) return;
+  if (npcBody.hSceneActive && npcMaleH.anchorValid) {
+   // Lock patrolling/walking NPCs ROCK-SOLID to the immutable H-scene anchor BEFORE building rootWorld
+   // so Endfield's patrol/locomotion script can NEVER make the body, head, tail, or male drift during sex!
+   WriteValue(SetPosition, npcBody.npcRoot, npcMaleH.anchorNpcPos);
+   WriteValue(SetWorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot);
+   NpcMat::MakeFromQuat(npcMaleH.anchorNpcRot, rootWorld.m);
+   rootWorld.m[12] = npcMaleH.anchorNpcPos.x;
+   rootWorld.m[13] = npcMaleH.anchorNpcPos.y;
+   rootWorld.m[14] = npcMaleH.anchorNpcPos.z;
+   npcBody.measuredSpeed = 0.f;
+   npcBody.prevRootPos = npcMaleH.anchorNpcPos;
+   npcBody.prevRootPosValid = true;
+  } else {
+   if (!Value(LocalToWorld, npcBody.npcRoot, rootWorld)) return;
+  }
 
   std::array<PoseMath::Vector3, EaiNpcBody::kMaxBones> targetPos{};
   std::array<PoseMath::Quaternion, EaiNpcBody::kMaxBones> targetRot{};
@@ -1890,7 +1912,10 @@ void PumpNpcBody(float dt) {
    PoseMath::Quaternion rootWorldQ{};
    PoseMath::Quaternion worldHeadQ{};
    bool haveHeadQ = false;
-   if (Value(WorldRotation, npcBody.npcRoot, rootWorldQ) && PoseMath::Normalize(rootWorldQ)) {
+   const bool haveRootQ = (npcBody.hSceneActive && npcMaleH.anchorValid)
+    ? ((rootWorldQ = npcMaleH.anchorNpcRot), PoseMath::Normalize(rootWorldQ))
+    : (Value(WorldRotation, npcBody.npcRoot, rootWorldQ) && PoseMath::Normalize(rootWorldQ));
+   if (haveRootQ) {
     constexpr PoseMath::Quaternion kCamToHead{0.5f, -0.5f, -0.5f, 0.5f};
     worldHeadQ = PoseMath::Multiply(PoseMath::Multiply(rootWorldQ, npcBody.fkCurRot[4]), kCamToHead);
     haveHeadQ = PoseMath::Normalize(worldHeadQ);
@@ -1953,5 +1978,67 @@ void PumpNpcBody(float dt) {
   Log("[NpcBody] D3D11 skinned body active! draws=" + std::to_string(st.drawsRendered) +
       " verts=" + std::to_string(st.lastVerts) + " idx=" + std::to_string(st.lastIndices) +
       " underwear=" + std::to_string(int(frame.underwearMask > 0.5f)));
+ }
+}
+
+void PinNpcHSceneAnchorPreRender() {
+ if (!npcBody.hSceneActive || !npcMaleH.anchorValid) return;
+ if (Living(npcBody.npcRoot)) {
+  WriteValue(SetPosition, npcBody.npcRoot, npcMaleH.anchorNpcPos);
+  WriteValue(SetWorldRotation, npcBody.npcRoot, npcMaleH.anchorNpcRot);
+ }
+ if (Living(liquidState.d3dMarkerTr)) {
+  PoseMath::Vector3 mp = npcMaleH.anchorNpcPos;
+  mp.y += 0.9f;
+  WriteValue(SetPosition, liquidState.d3dMarkerTr, mp);
+ }
+ // Re-pin head/hair/hs/tail onto exact immutable anchor matrix so late patrol ticks cause ZERO drift!
+ if (npcBody.useFk && npcBody.headBaseSaved && npcBody.headTrackTr && Living(npcBody.headTrackTr)) {
+  float m[16]{};
+  NpcMat::MakeFromQuat(npcMaleH.anchorNpcRot, m);
+  m[12] = npcMaleH.anchorNpcPos.x;
+  m[13] = npcMaleH.anchorNpcPos.y;
+  m[14] = npcMaleH.anchorNpcPos.z;
+  const auto& hp = npcBody.fkCurPos[4];
+  const PoseMath::Vector3 worldHead{
+   m[0] * hp.x + m[4] * hp.y + m[8] * hp.z + m[12],
+   m[1] * hp.x + m[5] * hp.y + m[9] * hp.z + m[13],
+   m[2] * hp.x + m[6] * hp.y + m[10] * hp.z + m[14],
+  };
+  WriteValue(SetPosition, npcBody.headTrackTr, worldHead);
+  constexpr PoseMath::Quaternion kCamToHead{0.5f, -0.5f, -0.5f, 0.5f};
+  auto worldHeadQ = PoseMath::Multiply(PoseMath::Multiply(npcMaleH.anchorNpcRot, npcBody.fkCurRot[4]), kCamToHead);
+  if (PoseMath::Normalize(worldHeadQ)) {
+   WriteValue(SetWorldRotation, npcBody.headTrackTr, worldHeadQ);
+   for (const auto& part : npcBody.headParts) {
+    if (!part.tr || !Living(part.tr)) continue;
+    if (part.useRootFrame && part.boneIdx >= 0 && part.boneIdx < int(EaiNpcBody::kMaxBones)) {
+     const auto& bp = npcBody.fkCurPos[part.boneIdx];
+     const PoseMath::Vector3 boneWPos{
+      m[0] * bp.x + m[4] * bp.y + m[8] * bp.z + m[12],
+      m[1] * bp.x + m[5] * bp.y + m[9] * bp.z + m[13],
+      m[2] * bp.x + m[6] * bp.y + m[10] * bp.z + m[14],
+     };
+     auto boneWQ = PoseMath::Multiply(npcMaleH.anchorNpcRot, npcBody.fkCurRot[part.boneIdx]);
+     if (PoseMath::Normalize(boneWQ)) {
+      const auto rOff = PoseMath::Rotate(boneWQ, part.relPosFromHead);
+      const PoseMath::Vector3 partPos{boneWPos.x + rOff.x, boneWPos.y + rOff.y, boneWPos.z + rOff.z};
+      auto partRot = PoseMath::Multiply(boneWQ, part.relRotFromHead);
+      if (PoseMath::Normalize(partRot)) {
+       WriteValue(SetPosition, part.tr, partPos);
+       WriteValue(SetWorldRotation, part.tr, partRot);
+      }
+     }
+     continue;
+    }
+    const auto rOff = PoseMath::Rotate(worldHeadQ, part.relPosFromHead);
+    const PoseMath::Vector3 partPos{worldHead.x + rOff.x, worldHead.y + rOff.y, worldHead.z + rOff.z};
+    auto partRot = PoseMath::Multiply(worldHeadQ, part.relRotFromHead);
+    if (PoseMath::Normalize(partRot)) {
+     WriteValue(SetPosition, part.tr, partPos);
+     WriteValue(SetWorldRotation, part.tr, partRot);
+    }
+   }
+  }
  }
 }
