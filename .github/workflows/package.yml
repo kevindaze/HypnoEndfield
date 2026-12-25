@@ -1,0 +1,103 @@
+name: Build and Package HypnoEndfield
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hypno-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      filename: ${{ steps.package.outputs.filename }}
+      prerelease: ${{ steps.package.outputs.prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure HypnoEndfield (Windows x64)
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=OFF
+
+      - name: Build HypnoEndfield (Release)
+        run: cmake --build build --config Release -j 8
+
+      - name: Configure bundled EML runtime
+        run: cmake -S third_party/eml/src/native -B eml-build -A x64
+
+      - name: Build bundled EML runtime (Release)
+        run: cmake --build eml-build --config Release -j 8
+
+      - name: Package runtime ZIP
+        id: package
+        run: |
+          python .github/scripts/package_hypno.py `
+            --bin-dir build/bin `
+            --eml-runtime eml-build/Release `
+            --output-dir "${{ runner.temp }}/hypno-package"
+
+      - name: Upload Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.filename }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: hypno-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+      FILENAME: ${{ needs.build.outputs.filename }}
+      PRERELEASE: ${{ needs.build.outputs.prerelease }}
+      COMMIT: ${{ github.sha }}
+    steps:
+      - name: Download compiled artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.filename }}
+          path: package
+
+      - name: Publish GitHub Release (skip if tag already released)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release $tag already exists; keeping existing release untouched."
+            exit 0
+          fi
+          options=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$tag" "package/${FILENAME}" \
+            --repo "$GH_REPO" \
+            --target "$COMMIT" \
+            --title "HypnoEndfield ${VERSION}" \
+            --notes "Compiled Windows x64 runtime (${VERSION}, commit ${COMMIT}). Note: local-only external assets (animations/, pairs/, mod/Ryu Endmin EFMI/, npc_body/*.hwb) are excluded from Git and must be placed alongside the extracted package." \
+            "${options[@]}"

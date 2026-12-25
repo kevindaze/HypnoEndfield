@@ -6,3 +6,13 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+build/
+eml-build/
+dist/
+animations/
+pairs/
+mod/
+npc_body/
+runtime/
+*.hwb
+*.zip
