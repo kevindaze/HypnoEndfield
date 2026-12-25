@@ -276,7 +276,9 @@ inline bool DetectNpcNativeSkinTone(void* npcGo, const std::vector<void*>& headK
     if (!Value(TexGetNativePtr, tex, nativePtr) || !nativePtr) continue;
     anyHit = true;
     float rgb[3]{};
-    if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb, isPureFace)) {
+    uint32_t srcFmt = 0;
+    bool srcIsSrgb = false;
+    if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb, isPureFace, &srcFmt, &srcIsSrgb)) {
      const float lum = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2];
      if (!isPureFace && lum < 0.42f) {
       Log("[NpcSkin] Rejected dark body atlas sample '" + ObjectName(r) + "' lum=" + std::to_string(lum).substr(0, 5));
@@ -289,6 +291,7 @@ inline bool DetectNpcNativeSkinTone(void* npcGo, const std::vector<void*>& headK
      npcBody.autoSkinSource = ObjectName(r) + ":" + pname;
      Log("[NpcSkin] Auto-matched '" + npcBody.npcName + "' from '" + npcBody.autoSkinSource +
          "' pureFace=" + std::to_string(int(isPureFace)) +
+         " srcFmt=" + std::to_string(srcFmt) + " isSrgb=" + std::to_string(int(srcIsSrgb)) +
          " lin=(" + std::to_string(rgb[0]).substr(0, 5) + "," +
          std::to_string(rgb[1]).substr(0, 5) + "," +
          std::to_string(rgb[2]).substr(0, 5) + ")");
@@ -1028,7 +1031,24 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
   considerFemaleTarget(spawnedCharacter.object, false, sid, CharacterNames::Name(sid));
  }
 
- // 3. All active Unity Animator roots matching our strict FEMALE NPC whitelist (no Mesh_all, no male NPCs!)
+ // 3. All active Unity Animator roots matching either:
+ //    (a) playable female operators standing as world/Dijiang spaceship NPCs (e.g. chr_0022_bounda / Fluorite), or
+ //    (b) strict FEMALE NPC whitelist (no Mesh_all, no male NPCs!).
+ auto extractOperatorId = [](const std::string& raw) -> std::string {
+  if (auto p = Presets::Identity(raw); !p.empty() && OperatorRoster::Known(p)) return p;
+  const std::string lo = NpcMat::Lower(raw);
+  const auto pos = lo.find("chr_");
+  if (pos == std::string::npos) return {};
+  for (const auto& [opId, _] : CharacterNames::All()) {
+   if (opId == "chr_9000_endmin") continue;
+   if (lo.compare(pos, opId.size(), opId) == 0) {
+    const size_t after = pos + opId.size();
+    if (after >= lo.size() || !std::isalnum(static_cast<unsigned char>(lo[after]))) return opId;
+   }
+  }
+  return {};
+ };
+ std::vector<std::string> probeNames;
  int dim = 0;
  void* lenArgs[]{&dim};
  int animCount = 0;
@@ -1043,6 +1063,22 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
     if (!Living(anim)) continue;
     void* go = Call(CompGetGo, anim);
     if (!Living(go)) continue;
+    const std::string raw = ObjectName(go);
+    const std::string opId = extractOperatorId(raw);
+    if (!opId.empty() && OperatorRoster::Known(opId)) {
+     if (!OperatorRoster::Male(opId)) {
+      considerFemaleTarget(go, false, opId, CharacterNames::Name(opId));
+     }
+     continue;
+    }
+    if (probeNames.size() < 12) {
+     const std::string lo = NpcMat::Lower(raw);
+     if ((lo.find("chr_") != std::string::npos || lo.find("spaceship") != std::string::npos ||
+          lo.find("npc_") != std::string::npos || lo.find("bounda") != std::string::npos) &&
+         !FemaleNpcCatalog::IsFemaleNpcName(raw) && !alreadySeen(go)) {
+      probeNames.push_back(raw);
+     }
+    }
     considerFemaleTarget(go, true, {}, {});
    }
   }
@@ -1074,6 +1110,14 @@ bool ScanHypnoAimTarget(bool force = false, bool verboseLog = false) {
       " femaleNpcs=" + std::to_string(foundFemaleNpcs.size()) +
       " inCone=" + std::to_string(inConeCount) +
       " hit=" + (bestGo ? (bestKey + "@" + std::to_string(bestDist).substr(0, 4) + "m") : std::string("none")));
+  if (!bestGo && !probeNames.empty()) {
+   std::string joined;
+   for (size_t i = 0; i < probeNames.size(); ++i) {
+    if (i > 0) joined += ", ";
+    joined += probeNames[i];
+   }
+   Log("[AimProbe] skipped=[" + joined + "]");
+  }
  }
 
  if (!Living(bestGo)) {

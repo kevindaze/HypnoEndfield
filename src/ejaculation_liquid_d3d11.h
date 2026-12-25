@@ -91,7 +91,7 @@ inline void ClearNpcBodyAsset() {}
 inline void PublishNpcBodyFrame(const EaiNpcBody::NpcBodyFrame&, const CameraSnapshot&, const PoseMath::Vector3&) {}
 inline void ClearNpcBodyFrame() {}
 inline EaiNpcBody::NpcBodyStats GetNpcBodyStats() { return {}; }
-inline bool SampleNativeTextureSkinColor(void*, float[3], bool = false) { return false; }
+inline bool SampleNativeTextureSkinColor(void*, float[3], bool = false, uint32_t* = nullptr, bool* = nullptr) { return false; }
 #else
 bool Initialize(const BE_ThirdPartyHostV1* host, const char* moduleId);
 void Shutdown();
@@ -132,7 +132,8 @@ void ClearNpcBodyFrame();
 EaiNpcBody::NpcBodyStats GetNpcBodyStats();
 // Samples a native Unity Texture2D/SRV (GetNativeTexturePtr) on GPU to estimate NPC skin linear RGB.
 // allowDarkFace=true allows genuine dark/tan skin tones when sampling a pure face/head MeshRenderer texture.
-bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool allowDarkFace = false);
+bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool allowDarkFace = false,
+                                  uint32_t* outSrcFmt = nullptr, bool* outIsSrgb = nullptr);
 #endif
 
 } // namespace EaiLiquidD3D

@@ -222,7 +222,7 @@ void RestoreFirstPersonCamera(bool keepHeadChoice = false) {
  ClearFirstPersonBoneCache();
  if (!keepHeadChoice && firstPerson.fpHidHead) {
   firstPerson.fpHidHead = false;
-  if (controlledVis.mode == 1) {
+  if (controlledVis.mode == 1 || controlledVis.mode == 2 || controlledVis.mode == 3) {
    SetControlledVisibilityMode(firstPerson.savedControlledVisMode);
   }
  }
@@ -294,7 +294,15 @@ bool BeginFirstPersonCamera() {
  if (firstPerson.autoHideHead && controlledVis.mode == 0) {
   firstPerson.savedControlledVisMode = controlledVis.mode;
   firstPerson.fpHidHead = true;
-  SetControlledVisibilityMode(1);
+  // Standard Unity/Koikatsu/VaM H-scene POV fix: hide male head, neck, shoulders, back, and torso
+  // so Ryu's back never blocks the camera. Use Penis-Only (mode 2) when EFMI Ryu/dih mesh is present;
+  // otherwise fall back to full male hide (mode 3).
+  if (efmiScan.folder.empty()) EnsureAttachmentCatalog();
+  const auto att = FindAttachmentMesh(efmiScan);
+  const int povVisMode = (att.mesh && att.mod) ? 2 : 3;
+  SetControlledVisibilityMode(povVisMode);
+  Log("[FirstPerson] AutoVisMode=" + std::to_string(povVisMode) +
+      " (hasRyu=" + std::to_string(int(att.ryu)) + ")");
  } else {
   firstPerson.fpHidHead = false;
  }

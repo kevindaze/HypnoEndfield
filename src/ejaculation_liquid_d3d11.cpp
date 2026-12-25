@@ -216,12 +216,9 @@ float4 PSMain(VSOut i) : SV_TARGET {
   // Multiplicative color transfer matches ANY Valley IV NPC (fair / ivory / cool / olive / wheat / deep brown)
   float3 ratio = targetLin / baseLin;
   float3 skinCol = raw * ratio;
-  // Subtle warmth lift restores lively anime skin saturation matching Endfield characters
-  float lum = dot(skinCol, float3(0.299, 0.587, 0.114));
-  skinCol = lerp(float3(lum, lum, lum), skinCol, 1.18);
   // Melanin-aware intimate pigment: fair -> soft rosy-pink, tan -> terracotta-rose, dark -> cocoa-berry
-  float3 intimateCol = targetLin * float3(0.84, 0.36, 0.34);
-  albedo = lerp(skinCol, intimateCol, blush * 0.62);
+  float3 intimateCol = targetLin * float3(0.82, 0.42, 0.40);
+  albedo = lerp(skinCol, intimateCol, blush * 0.52);
 
   // Stage 1 fitted Endfield sports bra & panties in Perlica A-pose rest space (tight cup/ribcage fit, zero arm/armpit spill!)
   if (gCamPos.w > 0.5) {
@@ -287,21 +284,21 @@ float4 PSMain(VSOut i) : SV_TARGET {
  float3 H = normalize(L + V);
 
  float halfL = dot(N, L) * 0.5 + 0.5;
- // Endfield HDR ACES-compensated NPR skin ramp: crisp warm peach shadow -> sunlit creamy ivory!
- float cel = smoothstep(0.30, 0.60, halfL);
- float sss = exp(-pow((halfL - 0.45) * 4.5, 2.0)) * (gCamPos.w > 0.5 ? 0.05 : 0.11);
- float3 shadeColor = albedo * float3(0.74, 0.56, 0.52) + float3(sss * 0.34, sss * 0.12, sss * 0.09);
- float3 litColor = albedo * float3(1.06, 1.01, 0.96);
+ // Endfield NPR neutral skin ramp: cool-peach shadow -> true target albedo (zero red blow-out after ACES!)
+ float cel = smoothstep(0.28, 0.58, halfL);
+ float sss = exp(-pow((halfL - 0.45) * 4.5, 2.0)) * (gCamPos.w > 0.5 ? 0.02 : 0.04);
+ float3 shadeColor = albedo * float3(0.76, 0.69, 0.67) + float3(sss * 0.18, sss * 0.09, sss * 0.07);
+ float3 litColor = albedo;
  float hemi = saturate(N.y * 0.5 + 0.5);
- float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.06 * hemi);
+ float3 color = lerp(shadeColor, litColor, cel) + albedo * (0.05 * hemi);
 
- // Subtle Fresnel rim + delicate glossy anime thigh/torso sheen matching Perlica1.1 & Endfield HDR characters
+ // Subtle neutral Fresnel rim + delicate glossy anime sheen matching Endfield native faces
  float NdotV = saturate(dot(N, V));
- float rim = pow(saturate(1.0 - NdotV), 2.8) * (gSkinTint.w * 0.45);
- color += albedo * float3(1.05, 0.94, 0.90) * rim;
+ float rim = pow(saturate(1.0 - NdotV), 3.0) * (gSkinTint.w * 0.28);
+ color += albedo * float3(1.00, 0.97, 0.95) * rim;
 
- float spec = pow(saturate(dot(N, H)), 30.0) * (gCamPos.w > 0.5 ? 0.025 : 0.095);
- color += float3(spec, spec * 0.94, spec * 0.88);
+ float spec = pow(saturate(dot(N, H)), 36.0) * (gCamPos.w > 0.5 ? 0.015 : 0.045);
+ color += float3(spec, spec * 0.97, spec * 0.94);
 
  return float4(color * gLightDir.w, 1.0);
 }
@@ -718,9 +715,8 @@ void SafeExecuteNpcBodyDraw(ID3D11DeviceContext* ctx,
      const auto gpuVp = BuildGpuViewProj(cam.view, cam.proj, reverseZ, flipY);
      std::memcpy(cb->viewProj, gpuVp.m, sizeof(gpuVp.m));
      cb->camPos[0] = cam.camPos.x; cb->camPos[1] = cam.camPos.y; cb->camPos[2] = cam.camPos.z; cb->camPos[3] = frame.underwearMask;
-     // In Endfield's linear HDR Forward RT (ACES Filmic Tonemap!), boost albedo into real sunlit skin range (~1.72x)
-     // so the body matches Ryu & Endfield's native faces instead of crushing to dull gray-beige!
-     cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.72f : 0.88f;
+     // Compensate Endfield linear HDR Forward RT (ACES tonemap) moderately without blowing out red/peach channels.
+     cb->lightDir[0] = lightDir.x; cb->lightDir[1] = lightDir.y; cb->lightDir[2] = lightDir.z; cb->lightDir[3] = isHdr ? 1.20f : 0.85f;
      cb->skinTint[0] = frame.skinTint[0]; cb->skinTint[1] = frame.skinTint[1]; cb->skinTint[2] = frame.skinTint[2]; cb->skinTint[3] = frame.rimStrength;
      cb->skinBase[0] = frame.skinBase[0]; cb->skinBase[1] = frame.skinBase[1]; cb->skinBase[2] = frame.skinBase[2]; cb->skinBase[3] = frame.bodyMode;
      std::memcpy(cb->bones, frame.skinMatrices.data(), sizeof(cb->bones));
@@ -1631,7 +1627,37 @@ EaiNpcBody::NpcBodyStats GetNpcBodyStats() {
  return st;
 }
 
-bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool allowDarkFace) {
+static bool IsSrgbDxgiFormat(DXGI_FORMAT fmt) {
+ switch (fmt) {
+  case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
+  case DXGI_FORMAT_BC1_UNORM_SRGB:
+  case DXGI_FORMAT_BC2_UNORM_SRGB:
+  case DXGI_FORMAT_BC3_UNORM_SRGB:
+  case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB:
+  case DXGI_FORMAT_B8G8R8X8_UNORM_SRGB:
+  case DXGI_FORMAT_BC7_UNORM_SRGB:
+   return true;
+  default:
+   return false;
+ }
+}
+
+static bool IsLinearFloatDxgiFormat(DXGI_FORMAT fmt) {
+ switch (fmt) {
+  case DXGI_FORMAT_R32G32B32A32_FLOAT:
+  case DXGI_FORMAT_R16G16B16A16_FLOAT:
+  case DXGI_FORMAT_R11G11B10_FLOAT:
+  case DXGI_FORMAT_R32G32B32_FLOAT:
+  case DXGI_FORMAT_BC6H_UF16:
+  case DXGI_FORMAT_BC6H_SF16:
+   return true;
+  default:
+   return false;
+ }
+}
+
+bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool allowDarkFace,
+                                  uint32_t* outSrcFmt, bool* outIsSrgb) {
  if (!nativeTexPtr || !outLinRgb) return false;
  __try {
   auto* unk = static_cast<IUnknown*>(nativeTexPtr);
@@ -1654,6 +1680,13 @@ bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool a
    ownsSrv = true;
   }
   if (!srv) return false;
+
+  D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+  srv->GetDesc(&srvDesc);
+  const bool srcIsSrgb = IsSrgbDxgiFormat(srvDesc.Format);
+  const bool srcIsFloat = IsLinearFloatDxgiFormat(srvDesc.Format);
+  if (outSrcFmt) *outSrcFmt = static_cast<uint32_t>(srvDesc.Format);
+  if (outIsSrgb) *outIsSrgb = srcIsSrgb;
 
   ID3D11Device* dev = nullptr;
   srv->GetDevice(&dev);
@@ -1683,9 +1716,10 @@ bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool a
   dev->CreatePixelShader(psb->GetBufferPointer(), psb->GetBufferSize(), nullptr, &ps);
   vsb->Release(); psb->Release();
 
+  // Render into float32 RT (zero 8-bit quantization, zero implicit sRGB re-encoding).
   D3D11_TEXTURE2D_DESC rtd{};
   rtd.Width = kW; rtd.Height = kH; rtd.MipLevels = 1; rtd.ArraySize = 1;
-  rtd.Format = DXGI_FORMAT_R8G8B8A8_UNORM; rtd.SampleDesc.Count = 1;
+  rtd.Format = DXGI_FORMAT_R32G32B32A32_FLOAT; rtd.SampleDesc.Count = 1;
   rtd.Usage = D3D11_USAGE_DEFAULT; rtd.BindFlags = D3D11_BIND_RENDER_TARGET;
   ID3D11Texture2D* rt = nullptr; ID3D11RenderTargetView* rtv = nullptr; ID3D11Texture2D* stg = nullptr;
   D3D11_TEXTURE2D_DESC sd = rtd;
@@ -1736,21 +1770,28 @@ bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool a
     float gs[kW * kH]{};
     float bs[kW * kH]{};
     size_t count = 0;
-    auto toLin = [](uint8_t v) {
-     const float s = v / 255.f;
+    auto srgbToLin = [](float s) {
+     s = s < 0.f ? 0.f : (s > 1.f ? 1.f : s);
      return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
     };
+    const bool alreadyLinear = srcIsSrgb || srcIsFloat;
     for (UINT y = 0; y < kH; ++y) {
-     const auto* row = static_cast<const uint8_t*>(map.pData) + y * map.RowPitch;
+     const auto* row = reinterpret_cast<const float*>(static_cast<const uint8_t*>(map.pData) + y * map.RowPitch);
      for (UINT x = 0; x < kW; ++x) {
-      const float r = toLin(row[x * 4 + 0]);
-      const float gv = toLin(row[x * 4 + 1]);
-      const float b = toLin(row[x * 4 + 2]);
+      float r = row[x * 4 + 0];
+      float gv = row[x * 4 + 1];
+      float b = row[x * 4 + 2];
+      // Avoid double-gamma: _SRGB textures are ALREADY decoded to linear by the GPU sampler!
+      if (!alreadyLinear) {
+       r = srgbToLin(r);
+       gv = srgbToLin(gv);
+       b = srgbToLin(b);
+      }
       // Filter genuine skin hues: allow dark/tan skin (lum>=0.05) ONLY on pure face_* textures;
       // on composite body_* atlases require lum>=0.30 so dark stockings/leather never darken fair NPCs!
       const float lum = 0.299f * r + 0.587f * gv + 0.114f * b;
       const float minLum = allowDarkFace ? 0.05f : 0.30f;
-      if (lum >= minLum && lum <= 0.92f && r > gv * 1.01f && gv >= b * 0.72f && r >= b * 1.06f && (r - b) <= 0.60f && count < (kW * kH)) {
+      if (lum >= minLum && lum <= 0.96f && r > gv * 1.005f && gv >= b * 0.70f && r >= b * 1.03f && (r - b) <= 0.65f && count < (kW * kH)) {
        rs[count] = r; gs[count] = gv; bs[count] = b; ++count;
       }
      }
