@@ -73,6 +73,8 @@ bool BundledLiveMesh();
 void SetControlledVisibilityMode(int newMode);
 void StopFreeCamera(const char* status);
 void StopOrbitCamera();
+void* GetNpcBodyGoPtr();
+bool TryGetNpcBodyFkWorldPivot(std::string_view focus, PoseMath::Vector3& outPos);
 
 namespace FirstPersonMath {
 inline float WrapDeg(float deg) {
@@ -146,7 +148,9 @@ bool EnsureFirstPersonMainBones() {
 
 void EnsureFirstPersonPartnerBones() {
  void* candidateGo = nullptr;
- if (pose.pins && Living(pose.targetModel)) {
+ if (hypnoNpcHActiveFlag && Living(GetNpcBodyGoPtr())) {
+  candidateGo = GetNpcBodyGoPtr();
+ } else if (pose.pins && Living(pose.targetModel)) {
   candidateGo = pose.targetModel;
  } else if (!hypnoLockedKey.empty() && hypnoLockedGo && Living(hypnoLockedGo)) {
   candidateGo = hypnoLockedGo;
@@ -301,6 +305,40 @@ bool BeginFirstPersonCamera() {
  return true;
 }
 
+bool TryGetActivePartnerWorldPivot(std::string_view focus, PoseMath::Vector3& outPos) {
+ // 1. Live FK world bone position for CPU-animated street/Valley IV NPCs!
+ if (TryGetNpcBodyFkWorldPivot(focus, outPos)) return true;
+ // 2. Native operator skeleton bones
+ EnsureFirstPersonPartnerBones();
+ if (focus == "mouth" && Living(firstPerson.partnerHead)) {
+  return Value(Position, firstPerson.partnerHead, outPos) && PoseMath::Finite(outPos);
+ }
+ if (focus == "chest" && Living(firstPerson.partnerSpine2)) {
+  return Value(Position, firstPerson.partnerSpine2, outPos) && PoseMath::Finite(outPos);
+ }
+ if (Living(firstPerson.partnerPelvis) && Living(firstPerson.partnerSpine2)) {
+  PoseMath::Vector3 p0{}, p1{};
+  if (Value(Position, firstPerson.partnerPelvis, p0) && Value(Position, firstPerson.partnerSpine2, p1)) {
+   outPos = {(p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f + 0.08f, (p0.z + p1.z) * 0.5f};
+   return PoseMath::Finite(outPos);
+  }
+ }
+ if (Living(firstPerson.partnerSpine2)) {
+  return Value(Position, firstPerson.partnerSpine2, outPos) && PoseMath::Finite(outPos);
+ }
+ if (Living(firstPerson.partnerHead)) {
+  return Value(Position, firstPerson.partnerHead, outPos) && PoseMath::Finite(outPos);
+ }
+ return false;
+}
+
+std::string_view ActivePositionAttachFocus() {
+ for (const auto& p : HypnoEndfield::kPositions) {
+  if (p.key == hypnoActivePosition) return p.attachTarget;
+ }
+ return {};
+}
+
 bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quaternion& outRot) {
  if (!Living(firstPerson.mainHead) || !Living(firstPerson.mainRoot)) return false;
  PoseMath::Vector3 headPos{};
@@ -357,12 +395,24 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
  }
  if (hypnoActivePosition != firstPerson.lastPositionKey) {
   firstPerson.lastPositionKey = hypnoActivePosition;
-  if (firstPerson.lookMode == 2) firstPerson.reaimRequested = true;
+  firstPerson.lookYawOffset = 0.f;
+  firstPerson.lookPitchOffset = 0.f;
+  firstPerson.reaimRequested = true;
  }
+
+ const bool inHScene = (pose.pins && pose.mode == Mode::Custom) || hypnoNpcHActiveFlag;
+ const std::string_view attachFocus = ActivePositionAttachFocus();
+ PoseMath::Vector3 partnerAimPos{};
+ const bool havePartnerAim = (inHScene || firstPerson.lookMode == 1) &&
+                             TryGetActivePartnerWorldPivot(
+                              (firstPerson.lookMode == 1 && !inHScene) ? std::string_view("mouth") : attachFocus,
+                              partnerAimPos);
+ bool aimLoggedNow = false;
 
  PoseMath::Quaternion targetRot = headCamRot;
  if (firstPerson.lookMode == 0) {
-  // Default: EXACT Ryu eyes looking straight forward along Bip001_Head (+ optional mouse-drag local offset).
+  // During H-scenes, frame the active partner contact/face right from Ryu's eyes (fixes looking over kneeling NPC in fella!).
+  // Outside H-scenes, look straight forward along Ryu's Bip001_Head gaze.
   if (safeDt > 0.f) {
    const float offA = 1.f - std::exp(-18.f * safeDt);
    firstPerson.fpYaw += (firstPerson.lookYawOffset - firstPerson.fpYaw) * offA;
@@ -371,26 +421,42 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
    firstPerson.fpYaw = firstPerson.lookYawOffset;
    firstPerson.fpPitch = firstPerson.lookPitchOffset;
   }
-  targetRot = PoseMath::Multiply(headCamRot, PoseMath::YawPitch(firstPerson.fpYaw, firstPerson.fpPitch));
- } else if (firstPerson.lookMode == 1) {
-  // Optional: stare from Ryu's eyes toward partner's face.
-  EnsureFirstPersonPartnerBones();
-  PoseMath::Vector3 aimPos{};
   float aimYaw = 0.f, aimPitch = 0.f;
-  if (Living(firstPerson.partnerHead) && Value(Position, firstPerson.partnerHead, aimPos) && PoseMath::Finite(aimPos) &&
-      FirstPersonMath::DirToYawPitch({aimPos.x - outPos.x, aimPos.y - outPos.y, aimPos.z - outPos.z}, aimYaw, aimPitch)) {
+  if (inHScene && havePartnerAim &&
+      FirstPersonMath::DirToYawPitch({partnerAimPos.x - outPos.x, partnerAimPos.y - outPos.y, partnerAimPos.z - outPos.z}, aimYaw, aimPitch)) {
+   // Blend toward exact partner line-of-sight with full downward pitch range (-82 deg) for oral/paizuri/missionary!
+   targetRot = PoseMath::YawPitch(
+    FirstPersonMath::WrapDeg(aimYaw + firstPerson.fpYaw),
+    std::clamp(aimPitch + firstPerson.fpPitch, -82.f, 75.f));
+   aimLoggedNow = true;
+  } else {
+   targetRot = PoseMath::Multiply(headCamRot, PoseMath::YawPitch(firstPerson.fpYaw, firstPerson.fpPitch));
+  }
+ } else if (firstPerson.lookMode == 1) {
+  // Stare from Ryu's eyes directly toward active partner's live face/contact pivot.
+  float aimYaw = 0.f, aimPitch = 0.f;
+  if (havePartnerAim &&
+      FirstPersonMath::DirToYawPitch({partnerAimPos.x - outPos.x, partnerAimPos.y - outPos.y, partnerAimPos.z - outPos.z}, aimYaw, aimPitch)) {
    targetRot = PoseMath::YawPitch(
     FirstPersonMath::WrapDeg(aimYaw + firstPerson.lookYawOffset),
     std::clamp(aimPitch + firstPerson.lookPitchOffset, -85.f, 85.f));
+   aimLoggedNow = true;
   }
  } else {
-  // Optional: world-space free look anchored at Ryu's eyes (initial direction = Ryu's eyes forward).
+  // Optional: world-space free look anchored at Ryu's eyes (initial direction = partner pivot in H-scene, or eyes forward).
   if (!firstPerson.fpLookValid || firstPerson.reaimRequested) {
-   const auto fwd = PoseMath::Rotate(headCamRot, {0.f, 0.f, 1.f});
    float yaw = 0.f, pitch = 0.f;
-   if (FirstPersonMath::DirToYawPitch(fwd, yaw, pitch)) {
+   bool gotDir = false;
+   if (inHScene && havePartnerAim) {
+    gotDir = FirstPersonMath::DirToYawPitch({partnerAimPos.x - outPos.x, partnerAimPos.y - outPos.y, partnerAimPos.z - outPos.z}, yaw, pitch);
+   }
+   if (!gotDir) {
+    const auto fwd = PoseMath::Rotate(headCamRot, {0.f, 0.f, 1.f});
+    gotDir = FirstPersonMath::DirToYawPitch(fwd, yaw, pitch);
+   }
+   if (gotDir) {
     firstPerson.fpYawGoal = yaw;
-    firstPerson.fpPitchGoal = std::clamp(pitch, -80.f, 80.f);
+    firstPerson.fpPitchGoal = std::clamp(pitch, -82.f, 80.f);
     if (!firstPerson.fpLookValid) {
      firstPerson.fpYaw = firstPerson.fpYawGoal;
      firstPerson.fpPitch = firstPerson.fpPitchGoal;
@@ -420,10 +486,12 @@ bool ComputeFirstPersonPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quate
   firstPerson.reaimRequested = false;
   const auto fwd = PoseMath::Rotate(outRot, {0.f, 0.f, 1.f});
   const auto up = PoseMath::Rotate(outRot, {0.f, 1.f, 0.f});
-  char dbg[256]{};
+  char dbg[320]{};
   std::snprintf(dbg, sizeof(dbg),
-   "[FirstPerson] EyePose head=(%.2f,%.2f,%.2f) eye=(%.2f,%.2f,%.2f) fwd=(%.2f,%.2f,%.2f) up=(%.2f,%.2f,%.2f)",
-   headPos.x, headPos.y, headPos.z, outPos.x, outPos.y, outPos.z, fwd.x, fwd.y, fwd.z, up.x, up.y, up.z);
+   "[FirstPerson] EyePose pos=%s mode=%d aimOk=%d head=(%.2f,%.2f,%.2f) eye=(%.2f,%.2f,%.2f) aim=(%.2f,%.2f,%.2f) fwd=(%.2f,%.2f,%.2f)",
+   hypnoActivePosition.c_str(), firstPerson.lookMode, int(aimLoggedNow),
+   headPos.x, headPos.y, headPos.z, outPos.x, outPos.y, outPos.z,
+   partnerAimPos.x, partnerAimPos.y, partnerAimPos.z, fwd.x, fwd.y, fwd.z);
   Log(dbg);
  }
  return PoseMath::Normalize(outRot);
@@ -445,36 +513,8 @@ void ResetHypnoOrbitView(bool instant = false) {
 }
 
 bool ComputeOrbitPose(float dt, PoseMath::Vector3& outPos, PoseMath::Quaternion& outRot) {
- EnsureFirstPersonPartnerBones();
- if (!Living(firstPerson.partnerGo)) return false;
-
- const std::string_view attachTarget = [&]() -> std::string_view {
-  for (const auto& p : HypnoEndfield::kPositions) {
-   if (p.key == hypnoActivePosition) return p.attachTarget;
-  }
-  return {};
- }();
-
  PoseMath::Vector3 pivot{};
- bool havePivot = false;
- if (attachTarget == "mouth" && Living(firstPerson.partnerHead)) {
-  havePivot = Value(Position, firstPerson.partnerHead, pivot) && PoseMath::Finite(pivot);
- } else if (attachTarget == "chest" && Living(firstPerson.partnerSpine2)) {
-  havePivot = Value(Position, firstPerson.partnerSpine2, pivot) && PoseMath::Finite(pivot);
- } else if (Living(firstPerson.partnerPelvis) && Living(firstPerson.partnerSpine2)) {
-  PoseMath::Vector3 p0{}, p1{};
-  if (Value(Position, firstPerson.partnerPelvis, p0) && Value(Position, firstPerson.partnerSpine2, p1)) {
-   pivot = {(p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f + 0.08f, (p0.z + p1.z) * 0.5f};
-   havePivot = PoseMath::Finite(pivot);
-  }
- }
- if (!havePivot && Living(firstPerson.partnerSpine2)) {
-  havePivot = Value(Position, firstPerson.partnerSpine2, pivot) && PoseMath::Finite(pivot);
- }
- if (!havePivot && Living(firstPerson.partnerHead)) {
-  havePivot = Value(Position, firstPerson.partnerHead, pivot) && PoseMath::Finite(pivot);
- }
- if (!havePivot) return false;
+ if (!TryGetActivePartnerWorldPivot(ActivePositionAttachFocus(), pivot)) return false;
 
  if (dt > 0.f) {
   const float alpha = 1.f - std::exp(-14.f * std::min(dt, 0.05f));
@@ -630,8 +670,8 @@ void PumpFirstPersonCamera(float dt) {
  }
  firstPerson.prevF6 = f6;
 
- // Auto-manage HypnoWorker-style third-person orbit camera during active H-scenes when not in FP/FreeCam/VR.
- const bool wantOrbit = firstPerson.orbitAutoEnable && pose.pins && pose.mode == Mode::Custom &&
+ // Auto-manage HypnoWorker-style third-person orbit camera during active H-scenes (both operator AND NPC!).
+ const bool wantOrbit = firstPerson.orbitAutoEnable && ((pose.pins && pose.mode == Mode::Custom) || hypnoNpcHActiveFlag) &&
                         !firstPerson.enabled && !freeCamera.enabled && !vrState.active;
  if (wantOrbit) EnsureOrbitCamera();
  else StopOrbitCamera();

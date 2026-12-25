@@ -301,6 +301,32 @@ inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const st
 }
 
 bool IsNpcBodyRenderActive() { return npcBody.active && npcBody.enabled && npcBody.assetLoaded; }
+void* GetNpcBodyGoPtr() { return npcBody.npcGo; }
+bool TryGetNpcBodyFkWorldPivot(std::string_view focus, PoseMath::Vector3& outPos) {
+ if (!hypnoNpcHActiveFlag || !npcBody.active || !npcBody.useFk || !Living(npcBody.npcRoot)) return false;
+ ReferenceMatrix rootW{};
+ if (!Value(LocalToWorld, npcBody.npcRoot, rootW)) return false;
+ auto toWorld = [&](const PoseMath::Vector3& lp) -> PoseMath::Vector3 {
+  const float* m = rootW.m;
+  return {
+   m[0] * lp.x + m[4] * lp.y + m[8] * lp.z + m[12],
+   m[1] * lp.x + m[5] * lp.y + m[9] * lp.z + m[13],
+   m[2] * lp.x + m[6] * lp.y + m[10] * lp.z + m[14],
+  };
+ };
+ if (focus == "mouth") {
+  outPos = toWorld(npcBody.fkCurPos[4]); // Bip001_Head
+  return PoseMath::Finite(outPos);
+ }
+ if (focus == "chest") {
+  outPos = toWorld(npcBody.fkCurPos[2]); // Bip001_Spine2
+  return PoseMath::Finite(outPos);
+ }
+ const auto p0 = toWorld(npcBody.fkCurPos[0]); // Bip001_Pelvis
+ const auto p1 = toWorld(npcBody.fkCurPos[2]); // Bip001_Spine2
+ outPos = {(p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f + 0.06f, (p0.z + p1.z) * 0.5f};
+ return PoseMath::Finite(outPos);
+}
 
 bool EnsureNpcBodyAssetLoaded() {
  if (npcBody.assetLoaded) return true;
