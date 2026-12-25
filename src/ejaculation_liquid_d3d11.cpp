@@ -1631,7 +1631,7 @@ EaiNpcBody::NpcBodyStats GetNpcBodyStats() {
  return st;
 }
 
-bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3]) {
+bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3], bool allowDarkFace) {
  if (!nativeTexPtr || !outLinRgb) return false;
  __try {
   auto* unk = static_cast<IUnknown*>(nativeTexPtr);
@@ -1746,9 +1746,11 @@ bool SampleNativeTextureSkinColor(void* nativeTexPtr, float outLinRgb[3]) {
       const float r = toLin(row[x * 4 + 0]);
       const float gv = toLin(row[x * 4 + 1]);
       const float b = toLin(row[x * 4 + 2]);
-      // Filter strictly to bright genuine skin hues (reject dark stockings, leather, brows, outlines, hair, pure grey)
+      // Filter genuine skin hues: allow dark/tan skin (lum>=0.05) ONLY on pure face_* textures;
+      // on composite body_* atlases require lum>=0.30 so dark stockings/leather never darken fair NPCs!
       const float lum = 0.299f * r + 0.587f * gv + 0.114f * b;
-      if (lum >= 0.30f && lum <= 0.92f && r > gv * 1.01f && gv >= b * 0.78f && r >= b * 1.06f && (r - b) <= 0.55f && count < (kW * kH)) {
+      const float minLum = allowDarkFace ? 0.05f : 0.30f;
+      if (lum >= minLum && lum <= 0.92f && r > gv * 1.01f && gv >= b * 0.72f && r >= b * 1.06f && (r - b) <= 0.60f && count < (kW * kH)) {
        rs[count] = r; gs[count] = gv; bs[count] = b; ++count;
       }
      }

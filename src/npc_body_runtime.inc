@@ -216,7 +216,9 @@ inline bool IsHeadPartName(const std::string& lower) {
 
 // Samples the NPC's native Endfield face/body diffuse texture on GPU before hiding body_*
 // so fair/cool/warm/wheat/dark NPCs automatically match their own head skin tone!
-inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const std::vector<void*>& bodyHide) {
+// Endfield NPC faces are static MeshRenderers (P_npc_*_face_*_Static(Clone)/lod0) under Bip001_Head,
+// NOT SkinnedMeshRenderers — so we scan BOTH MeshRenderers (pure face first!) and SMRs!
+inline bool DetectNpcNativeSkinTone(void* npcGo, const std::vector<void*>& headKeep, const std::vector<void*>& bodyHide) {
  npcBody.autoSkinValid = false;
  npcBody.autoSkinSource.clear();
  npcBody.prevRootPosValid = false;
@@ -227,76 +229,138 @@ inline bool DetectNpcNativeSkinTone(const std::vector<void*>& headKeep, const st
      !methods[ShaderPropertyToId].resolved.method_info || !methods[TexGetNativePtr].resolved.method_info) {
   return false;
  }
- static const char* kTexProps[]{"_MainTex", "_BaseMap", "_DiffuseMap", "_AlbedoMap", "_BaseTex", "_FaceTex", "_SkinTex"};
- std::vector<int> propIds;
- propIds.reserve(7);
+ static const char* kTexProps[]{
+  "_MainTex", "_BaseMap", "_DiffuseMap", "_AlbedoMap", "_BaseTex",
+  "_FaceTex", "_SkinTex", "_ColorMap", "_Albedo", "_DiffuseTex"
+ };
+ std::vector<std::pair<std::string, int>> propIds;
+ propIds.reserve(10);
  for (const char* pn : kTexProps) {
   int pid = 0;
   void* sObj = runtime->string_new(runtime->context, pn);
   if (!sObj) continue;
   void* args[]{sObj};
-  if (Value(ShaderPropertyToId, nullptr, pid, args) && pid != 0) propIds.push_back(pid);
+  if (Value(ShaderPropertyToId, nullptr, pid, args) && pid != 0) propIds.push_back({pn, pid});
  }
  if (propIds.empty()) return false;
 
- // Prefer body_* (pure skin) then head/face_* (avoid hair/hs/eye/tail/wing!)
- auto trySmrList = [&](const std::vector<void*>& list, bool requireFaceOrHead) -> bool {
-  for (void* smr : list) {
-   if (!Living(smr)) continue;
-   const std::string ln = NpcMat::Lower(ObjectName(smr));
-   if (requireFaceOrHead) {
-    if (ln.find("hair") != std::string::npos || ln.find("_hs_") != std::string::npos ||
-        ln.find("eye") != std::string::npos || ln.find("brow") != std::string::npos ||
-        ln.find("lash") != std::string::npos || ln.find("tail") != std::string::npos ||
-        ln.find("wing") != std::string::npos) continue;
-    if (ln.find("face") == std::string::npos && ln.find("head") == std::string::npos) continue;
-   } else {
-    if (ln.find("cloth") != std::string::npos || ln.find("coat") != std::string::npos ||
-        ln.find("skirt") != std::string::npos || ln.find("dress") != std::string::npos) continue;
-   }
-   void* mats = Call(RendererSharedMaterials, smr);
-   int mc = 0, dim = 0; void* lenArgs[]{&dim};
-   if (!mats || !Value(Length, mats, mc, lenArgs) || mc <= 0) continue;
-   for (int mi = 0; mi < mc && mi < 4; ++mi) {
-    void* mArgs[]{&mi};
-    void* mat = Call(Item, mats, mArgs);
-    if (!Living(mat)) continue;
-    for (int pid : propIds) {
-     bool has = false;
-     void* pArgs[]{&pid};
-     if (!Value(MaterialHasProperty, mat, has, pArgs) || !has) continue;
-     void* tex = Call(MatGetTexId, mat, pArgs);
-     if (!Living(tex)) continue;
-     void* nativePtr = nullptr;
-     if (!Value(TexGetNativePtr, tex, nativePtr) || !nativePtr) continue;
-     float rgb[3]{};
-     if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb)) {
-      const float lum = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2];
-      // Reject dark composite body_* atlases (stockings/boots/leather) that would wrongly turn pale NPCs dark brown!
-      if (!requireFaceOrHead && lum < 0.42f) {
-       Log("[NpcSkin] Rejected dark body atlas sample '" + ObjectName(smr) + "' lum=" + std::to_string(lum).substr(0, 5));
-       continue;
-      }
-      npcBody.autoSkinLin[0] = rgb[0];
-      npcBody.autoSkinLin[1] = rgb[1];
-      npcBody.autoSkinLin[2] = rgb[2];
-      npcBody.autoSkinValid = true;
-      npcBody.autoSkinSource = ObjectName(smr);
-      Log("[NpcSkin] Auto-matched '" + npcBody.npcName + "' from '" + npcBody.autoSkinSource +
-          "' lin=(" + std::to_string(rgb[0]).substr(0, 5) + "," +
-          std::to_string(rgb[1]).substr(0, 5) + "," +
-          std::to_string(rgb[2]).substr(0, 5) + ")");
-      return true;
+ // Check a renderer's full parent path/object name for "face" (e.g. P_npc_lady_face_common_a_02_Static(Clone)/lod0)
+ auto fullTag = [&](void* comp) -> std::string {
+  std::string s = ObjectName(comp);
+  void* tr = Call(ComponentTransform, comp);
+  for (int d = 0; d < 3 && Living(tr); ++d) {
+   s += " " + ObjectName(tr);
+   tr = Call(Parent, tr);
+  }
+  return NpcMat::Lower(s);
+ };
+
+ auto tryRenderer = [&](void* r, bool isPureFace, bool dumpPropsIfMiss) -> bool {
+  if (!Living(r)) return false;
+  void* mats = Call(RendererSharedMaterials, r);
+  int mc = 0, dim = 0; void* lenArgs[]{&dim};
+  if (!mats || !Value(Length, mats, mc, lenArgs) || mc <= 0) return false;
+  bool anyHit = false;
+  for (int mi = 0; mi < mc && mi < 4; ++mi) {
+   void* mArgs[]{&mi};
+   void* mat = Call(Item, mats, mArgs);
+   if (!Living(mat)) continue;
+   for (const auto& [pname, pid] : propIds) {
+    bool has = false;
+    int pidVal = pid;
+    void* pArgs[]{&pidVal};
+    if (!Value(MaterialHasProperty, mat, has, pArgs) || !has) continue;
+    void* tex = Call(MatGetTexId, mat, pArgs);
+    if (!Living(tex)) continue;
+    void* nativePtr = nullptr;
+    if (!Value(TexGetNativePtr, tex, nativePtr) || !nativePtr) continue;
+    anyHit = true;
+    float rgb[3]{};
+    if (EaiLiquidD3D::SampleNativeTextureSkinColor(nativePtr, rgb, isPureFace)) {
+     const float lum = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2];
+     if (!isPureFace && lum < 0.42f) {
+      Log("[NpcSkin] Rejected dark body atlas sample '" + ObjectName(r) + "' lum=" + std::to_string(lum).substr(0, 5));
+      continue;
      }
+     npcBody.autoSkinLin[0] = rgb[0];
+     npcBody.autoSkinLin[1] = rgb[1];
+     npcBody.autoSkinLin[2] = rgb[2];
+     npcBody.autoSkinValid = true;
+     npcBody.autoSkinSource = ObjectName(r) + ":" + pname;
+     Log("[NpcSkin] Auto-matched '" + npcBody.npcName + "' from '" + npcBody.autoSkinSource +
+         "' pureFace=" + std::to_string(int(isPureFace)) +
+         " lin=(" + std::to_string(rgb[0]).substr(0, 5) + "," +
+         std::to_string(rgb[1]).substr(0, 5) + "," +
+         std::to_string(rgb[2]).substr(0, 5) + ")");
+     return true;
+    }
+   }
+   if (dumpPropsIfMiss && !anyHit && methods[MatGetTexPropNames].resolved.method_info) {
+    void* pnames = Call(MatGetTexPropNames, mat);
+    int pc = 0;
+    if (pnames && Value(Length, pnames, pc, lenArgs) && pc > 0) {
+     std::string joined;
+     for (int pi = 0; pi < pc && pi < 16; ++pi) {
+      void* idxA[]{&pi};
+      void* strObj = Call(Item, pnames, idxA);
+      if (!strObj) continue;
+      if (!joined.empty()) joined += ",";
+      char buf[128]{};
+      runtime->copy_managed_string(runtime->context, strObj, buf, sizeof(buf));
+      joined += buf;
+     }
+     Log("[NpcSkin] FaceTexProps mat='" + ObjectName(mat) + "' count=" + std::to_string(pc) + " props=[" + joined + "]");
     }
    }
   }
   return false;
  };
- // ALWAYS prefer face/head texture FIRST (pure skin!), then fallback to body_* only if safe & bright!
- if (trySmrList(headKeep, true)) return true;
- if (trySmrList(bodyHide, false)) return true;
- Log("[NpcSkin] Auto-sample unavailable for '" + npcBody.npcName + "', using Perlica natural baseline");
+
+ // 1. BEST PATH: scan static MeshRenderers under npcGo for pure face texture (P_npc_*_face_*_Static/lod0)!
+ if (Living(npcGo) && meshRendererClass.type_object) {
+  bool includeInactive = false;
+  void* compArgs[]{meshRendererClass.type_object, &includeInactive};
+  void* mrArr = Call(Components, npcGo, compArgs);
+  int mrCount = 0, dim = 0; void* lenArgs[]{&dim};
+  if (mrArr && Value(Length, mrArr, mrCount, lenArgs) && mrCount > 0) {
+   int dumped = 0;
+   for (int pass = 0; pass < 2; ++pass) {
+    for (int i = 0; i < mrCount; ++i) {
+     void* iArgs[]{&i};
+     void* mr = Call(Item, mrArr, iArgs);
+     if (!Living(mr)) continue;
+     const std::string tag = fullTag(mr);
+     if (tag.find("face") == std::string::npos) continue;
+     if (tag.find("shadow") != std::string::npos || tag.find("eye") != std::string::npos ||
+         tag.find("brow") != std::string::npos || tag.find("lash") != std::string::npos ||
+         tag.find("mouth") != std::string::npos || tag.find("teeth") != std::string::npos ||
+         tag.find("ear") != std::string::npos) continue;
+     const bool isLod0 = (tag.find("lod0") != std::string::npos);
+     if ((pass == 0) != isLod0) continue;
+     if (tryRenderer(mr, true, dumped < 2)) return true;
+     ++dumped;
+    }
+   }
+  }
+ }
+
+ // 2. Fallback: SMR head/face renderers, then safe bright body_* atlas
+ for (void* smr : headKeep) {
+  const std::string ln = NpcMat::Lower(ObjectName(smr));
+  if (ln.find("hair") != std::string::npos || ln.find("_hs_") != std::string::npos ||
+      ln.find("eye") != std::string::npos || ln.find("brow") != std::string::npos ||
+      ln.find("lash") != std::string::npos || ln.find("tail") != std::string::npos ||
+      ln.find("wing") != std::string::npos) continue;
+  if (ln.find("face") == std::string::npos && ln.find("head") == std::string::npos) continue;
+  if (tryRenderer(smr, true, false)) return true;
+ }
+ for (void* smr : bodyHide) {
+  const std::string ln = NpcMat::Lower(ObjectName(smr));
+  if (ln.find("cloth") != std::string::npos || ln.find("coat") != std::string::npos ||
+      ln.find("skirt") != std::string::npos || ln.find("dress") != std::string::npos) continue;
+  if (tryRenderer(smr, false, false)) return true;
+ }
+ Log("[NpcSkin] Auto-sample unavailable for '" + npcBody.npcName + "', using natural baseline");
  return false;
 }
 
@@ -714,7 +778,7 @@ bool BindNpcBodyGo(void* go) {
 
  if (!npcBody.headMerged) {
   // Automatically sample native Endfield skin color BEFORE hiding body_* renderers!
-  DetectNpcNativeSkinTone(headKeep, bodyHide);
+  DetectNpcNativeSkinTone(pGo, headKeep, bodyHide);
   // Classify outer clothes vs native base body for piece-by-piece HypnoWorker stripping!
   for (void* smr : bodyHide) {
    const std::string ln = NpcMat::Lower(ObjectName(smr));
